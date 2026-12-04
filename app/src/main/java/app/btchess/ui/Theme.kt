@@ -3,6 +3,7 @@ package app.btchess.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -33,7 +34,7 @@ private val Scheme = darkColorScheme(
     surfaceVariant = PanelHi,
     onSurfaceVariant = Muted,
     error = Danger,
-    outline = Color(0xFF39446A),
+    outline = Color(0xFF5E6B94),
     secondaryContainer = PanelHi,
     onSecondaryContainer = Ink,
 )
@@ -47,6 +48,12 @@ fun BtChessTheme(content: @Composable () -> Unit) {
             medium = RoundedCornerShape(18.dp),
             large = RoundedCornerShape(26.dp),
         ),
-        content = content,
+        content = {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                content = content,
+            )
+        },
     )
 }

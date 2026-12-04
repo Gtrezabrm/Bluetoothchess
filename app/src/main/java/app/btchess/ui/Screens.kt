@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -38,6 +39,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -133,6 +135,8 @@ fun HomeScreen(
                 stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
+                color = Ink,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(
@@ -147,6 +151,7 @@ fun HomeScreen(
                 label = { Text(stringResource(R.string.your_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Muted),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
@@ -204,6 +209,8 @@ fun HostWaitScreen(onCancel: () -> Unit) {
                 stringResource(R.string.waiting_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
+                color = Ink,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -316,7 +323,7 @@ fun JoinScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.connecting), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.connecting), fontWeight = FontWeight.SemiBold, color = Ink)
                 }
             }
         }
@@ -336,8 +343,45 @@ private fun missing(b: Board, white: Boolean): List<Int> {
     return out
 }
 
+private fun pieceValue(t: Int) = when (t) {
+    Board.Q -> 9
+    Board.R -> 5
+    Board.B, Board.N -> 3
+    else -> 1
+}
+
 @Composable
-private fun PlayerCard(name: String, white: Boolean, captured: List<Int>, active: Boolean, check: Boolean) {
+private fun CapturedRow(types: List<Int>, capturedAreWhite: Boolean, lead: Int) {
+    val counts = types.groupingBy { it }.eachCount()
+    val chipBg = if (capturedAreWhite) PanelHi else Color(0xFFDCE4F0)
+    val ink = if (capturedAreWhite) Color(0xFFFDFDFD) else Color(0xFF14161C)
+    Row(
+        Modifier.heightIn(min = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        counts.forEach { (t, n) ->
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(chipBg).padding(horizontal = 6.dp, vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(glyph(t), fontSize = 24.sp, color = ink)
+                if (n > 1) Text("\u00D7$n", fontSize = 13.sp, color = ink, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (lead > 0) Text("+$lead", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun PlayerCard(
+    name: String,
+    white: Boolean,
+    captured: List<Int>,
+    lead: Int,
+    active: Boolean,
+    check: Boolean,
+) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -360,16 +404,7 @@ private fun PlayerCard(name: String, white: Boolean, captured: List<Int>, active
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Row {
-                    // captured pieces belong to the opposite colour
-                    captured.forEach { t ->
-                        Text(
-                            glyph(t),
-                            fontSize = 15.sp,
-                            color = if (white) Color(0xFF9AA6C4) else Color(0xFFE8ECF4),
-                        )
-                    }
-                }
+                CapturedRow(captured, capturedAreWhite = !white, lead = lead)
             }
             if (check && active) {
                 Text(stringResource(R.string.check), color = Danger, fontWeight = FontWeight.Bold)
@@ -449,6 +484,8 @@ fun GameScreen(vm: ChessViewModel, g: GameUi, myName: String, onHome: () -> Unit
     val meName = if (g.local) stringResource(R.string.white) else myName
     val check = b.inCheck()
     val over = g.over != null
+    // material the opponent has captured minus what I captured (positive = opponent ahead)
+    val oppLead = missing(b, !oppWhite).sumOf { pieceValue(it) } - missing(b, oppWhite).sumOf { pieceValue(it) }
 
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop()
@@ -462,11 +499,13 @@ fun GameScreen(vm: ChessViewModel, g: GameUi, myName: String, onHome: () -> Unit
         ) {
             PlayerCard(
                 name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
+                lead = (oppLead).coerceAtLeast(0),
                 active = !over && b.white == oppWhite, check = check,
             )
             BoardView(g, flipped, vm::onSquare, Modifier.fillMaxWidth())
             PlayerCard(
                 name = meName, white = !oppWhite, captured = missing(b, oppWhite),
+                lead = (-oppLead).coerceAtLeast(0),
                 active = !over && b.white != oppWhite, check = check,
             )
             MoveStrip(g.sans)

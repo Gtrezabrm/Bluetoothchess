@@ -51,9 +51,9 @@ fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Mo
             fontSize = sizeSp.sp,
             color = if (white) Color(0xFFFDFDFD) else Color(0xFF14161C),
             shadow = Shadow(
-                color = if (white) Color(0xCC000000) else Color(0x99FFFFFF),
-                offset = Offset(0f, 2f),
-                blurRadius = 6f,
+                color = if (white) Color(0xE6000000) else Color(0xB3FFFFFF),
+                offset = Offset(0f, 1.5f),
+                blurRadius = 4f,
             ),
         ),
     )
