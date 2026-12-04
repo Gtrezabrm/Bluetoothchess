@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">شطرنج بلوتوث</string>
+    <string name="tagline">دو گوشی، یک صفحه.\nبدون نیاز به اینترنت، با بلوتوث شطرنج بازی کنید.</string>
+    <string name="your_name">نام شما</string>
+    <string name="create_game">ساخت بازی</string>
+    <string name="join_game">پیوستن به بازی</string>
+    <string name="local_play">بازی روی همین گوشی</string>
+
+    <string name="waiting_title">در انتظار حریف…</string>
+    <string name="waiting_body">گوشی شما برای بازیکنان اطراف قابل مشاهده است.\nاز دوستتان بخواهید «پیوستن به بازی» را بزند و گوشی شما را انتخاب کند.</string>
+    <string name="cancel">انصراف</string>
+    <string name="back">‹ بازگشت</string>
+
+    <string name="join_title">پیوستن به بازی</string>
+    <string name="join_hint">ابتدا دوستتان باید «ساخت بازی» را بزند. سپس گوشی او را از فهرست انتخاب کنید.</string>
+    <string name="scanning">در حال جستجوی گوشی‌های اطراف…</string>
+    <string name="rescan">جستجوی دوباره</string>
+    <string name="paired">جفت‌شده</string>
+    <string name="no_devices">گوشی‌ای پیدا نشد.\nمطمئن شوید دوستتان «ساخت بازی» را زده است و دوباره جستجو کنید.</string>
+    <string name="connecting">در حال اتصال…</string>
+
+    <string name="connect_failed">اتصال برقرار نشد. دوباره تلاش کنید.</string>
+    <string name="host_failed">بازی شروع نشد. بلوتوث را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="perm_needed">برای بازی، مجوز بلوتوث لازم است.</string>
+    <string name="bt_off">بلوتوث باید روشن باشد.</string>
+    <string name="bt_unsupported">این دستگاه بلوتوث ندارد.</string>
+
+    <string name="white">سفید</string>
+    <string name="black">سیاه</string>
+    <string name="opponent">حریف</string>
+    <string name="check">کیش!</string>
+    <string name="moves_empty">حرکت‌ها اینجا نمایش داده می‌شوند</string>
+
+    <string name="resign">تسلیم</string>
+    <string name="offer_draw">پیشنهاد مساوی</string>
+    <string name="draw_sent">پیشنهاد مساوی ارسال شد</string>
+    <string name="draw_declined">پیشنهاد مساوی رد شد</string>
+    <string name="draw_offered_title">پیشنهاد مساوی</string>
+    <string name="draw_offered_body">%1$s پیشنهاد مساوی می‌دهد. قبول می‌کنید؟</string>
+    <string name="accept">قبول</string>
+    <string name="decline">رد</string>
+
+    <string name="promote_title">ارتقای پیاده به…</string>
+
+    <string name="leave_title">ترک بازی؟</string>
+    <string name="leave_body">بازی تمام می‌شود و ارتباط حریف قطع خواهد شد.</string>
+    <string name="leave">ترک کردن</string>
+    <string name="stay">ماندن</string>
+
+    <string name="res_win">شما برنده شدید! 🎉</string>
+    <string name="res_loss">شما باختید</string>
+    <string name="res_draw">مساوی</string>
+    <string name="white_wins">سفید برنده شد</string>
+    <string name="black_wins">سیاه برنده شد</string>
+    <string name="res_disconnected">ارتباط قطع شد</string>
+    <string name="reason_checkmate">کیش‌مات.</string>
+    <string name="reason_stalemate">پات — حرکت مجاز وجود ندارد.</string>
+    <string name="reason_resign">با تسلیم.</string>
+    <string name="reason_agreed">مساوی با توافق.</string>
+    <string name="reason_fifty">قانون پنجاه حرکت.</string>
+    <string name="reason_material">مهره‌ی کافی برای مات کردن نیست.</string>
+    <string name="reason_repetition">تکرار سه‌باره‌ی وضعیت.</string>
+    <string name="reason_disconnect">اتصال بلوتوث با حریف قطع شد.</string>
+    <string name="rematch">بازی مجدد</string>
+    <string name="rematch_waiting">در انتظار حریف…</string>
+    <string name="rematch_accept">پذیرش بازی مجدد</string>
+    <string name="back_home">خانه</string>
+    <string name="view_board">دیدن صفحه</string>
+</resources>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bluetooth Chess</string>
+    <string name="tagline">Two phones, one board.\nPlay chess over Bluetooth — no internet needed.</string>
+    <string name="your_name">Your name</string>
+    <string name="create_game">Create game</string>
+    <string name="join_game">Join game</string>
+    <string name="local_play">Play on this phone</string>
+
+    <string name="waiting_title">Waiting for your opponent…</string>
+    <string name="waiting_body">Your phone is visible to nearby players.\nAsk your friend to tap “Join game” and pick your phone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">‹ Back</string>
+
+    <string name="join_title">Join a game</string>
+    <string name="join_hint">Your friend must tap “Create game” first. Then pick their phone from the list.</string>
+    <string name="scanning">Searching for nearby phones…</string>
+    <string name="rescan">Search again</string>
+    <string name="paired">Paired</string>
+    <string name="no_devices">No phones found.\nMake sure your friend tapped “Create game”, then search again.</string>
+    <string name="connecting">Connecting…</string>
+
+    <string name="connect_failed">Could not connect. Try again.</string>
+    <string name="host_failed">Could not start the game. Check Bluetooth and try again.</string>
+    <string name="perm_needed">Bluetooth permission is required to play.</string>
+    <string name="bt_off">Bluetooth must be turned on.</string>
+    <string name="bt_unsupported">This device has no Bluetooth.</string>
+
+    <string name="white">White</string>
+    <string name="black">Black</string>
+    <string name="opponent">Opponent</string>
+    <string name="check">Check!</string>
+    <string name="moves_empty">Moves will appear here</string>
+
+    <string name="resign">Resign</string>
+    <string name="offer_draw">Offer draw</string>
+    <string name="draw_sent">Draw offer sent</string>
+    <string name="draw_declined">Draw offer declined</string>
+    <string name="draw_offered_title">Draw offered</string>
+    <string name="draw_offered_body">%1$s offers a draw. Accept?</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+
+    <string name="promote_title">Promote pawn to…</string>
+
+    <string name="leave_title">Leave the game?</string>
+    <string name="leave_body">The game will end and your opponent will be disconnected.</string>
+    <string name="leave">Leave</string>
+    <string name="stay">Stay</string>
+
+    <string name="res_win">You won! 🎉</string>
+    <string name="res_loss">You lost</string>
+    <string name="res_draw">Draw</string>
+    <string name="white_wins">White wins</string>
+    <string name="black_wins">Black wins</string>
+    <string name="res_disconnected">Connection lost</string>
+    <string name="reason_checkmate">Checkmate.</string>
+    <string name="reason_stalemate">Stalemate — no legal moves.</string>
+    <string name="reason_resign">By resignation.</string>
+    <string name="reason_agreed">Draw by agreement.</string>
+    <string name="reason_fifty">Fifty-move rule.</string>
+    <string name="reason_material">Insufficient material.</string>
+    <string name="reason_repetition">Threefold repetition.</string>
+    <string name="reason_disconnect">The Bluetooth connection with your opponent was lost.</string>
+    <string name="rematch">Rematch</string>
+    <string name="rematch_waiting">Waiting for opponent…</string>
+    <string name="rematch_accept">Accept rematch</string>
+    <string name="back_home">Home</string>
+    <string name="view_board">View board</string>
+</resources>

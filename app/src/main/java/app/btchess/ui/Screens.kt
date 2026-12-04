@@ -1,0 +1,570 @@
+package app.btchess.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.btchess.ChessViewModel
+import app.btchess.EndKind
+import app.btchess.GameUi
+import app.btchess.R
+import app.btchess.bt.Peer
+import app.btchess.engine.Board
+import kotlin.math.abs
+
+// ---------------------------------------------------------------- shared bits
+
+@Composable
+fun CheckerBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(listOf(Navy, NavyDeep)))
+        val s = 64.dp.toPx()
+        val cols = (size.width / s).toInt() + 1
+        val rows = (size.height / s).toInt() + 1
+        for (r in 0..rows) for (c in 0..cols) {
+            if ((r + c) % 2 == 0) {
+                drawRect(Color.White.copy(alpha = 0.025f), Offset(c * s, r * s), Size(s, s))
+            }
+        }
+    }
+}
+
+@Composable
+fun Logo(size: Int = 104) {
+    Box(
+        Modifier
+            .size(size.dp)
+            .background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.35f), Color.Transparent)), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size((size * 0.72f).dp)
+                .clip(CircleShape)
+                .background(PanelHi)
+                .border(2.dp, Gold, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("♞︎", fontSize = (size * 0.42f).sp, color = Gold)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- home
+
+@Composable
+fun HomeScreen(
+    name: String,
+    onName: (String) -> Unit,
+    onCreate: () -> Unit,
+    onJoin: () -> Unit,
+    onLocal: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        CheckerBackdrop()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Logo()
+            Spacer(Modifier.height(20.dp))
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.tagline),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(36.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = onName,
+                label = { Text(stringResource(R.string.your_name)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onCreate,
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(stringResource(R.string.create_game), fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.height(12.dp))
+            FilledTonalButton(
+                onClick = onJoin,
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(stringResource(R.string.join_game), fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onLocal) { Text(stringResource(R.string.local_play)) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- host waiting
+
+@Composable
+fun HostWaitScreen(onCancel: () -> Unit) {
+    val t by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        label = "t",
+    )
+    Box(Modifier.fillMaxSize()) {
+        CheckerBackdrop()
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    for (i in 0..2) {
+                        val ph = (t + i / 3f) % 1f
+                        drawCircle(
+                            color = Gold.copy(alpha = (1f - ph) * 0.55f),
+                            radius = size.minDimension / 2f * (0.35f + 0.65f * ph),
+                            style = Stroke(width = 3.dp.toPx()),
+                        )
+                    }
+                }
+                Logo(96)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                stringResource(R.string.waiting_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.waiting_body),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(32.dp))
+            OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(16.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- join
+
+@Composable
+fun JoinScreen(
+    devices: List<Peer>,
+    scanning: Boolean,
+    connecting: Boolean,
+    onRescan: () -> Unit,
+    onBack: () -> Unit,
+    onPick: (Peer) -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        CheckerBackdrop()
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onRescan, enabled = !scanning && !connecting) {
+                    Text(stringResource(R.string.rescan))
+                }
+            }
+            Text(
+                stringResource(R.string.join_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.join_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            if (scanning) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.scanning),
+                    color = Teal,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            if (devices.isEmpty() && !scanning) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.no_devices),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(devices.sortedByDescending { it.paired }, key = { it.address }) { p ->
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !connecting) { onPick(p) },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier.size(40.dp).clip(CircleShape).background(PanelHi),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("♟︎", color = Gold, fontSize = 22.sp) }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(
+                                        p.address,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                if (p.paired) {
+                                    Text(
+                                        stringResource(R.string.paired),
+                                        color = Teal,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (connecting) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0xCC000000)).clickable(enabled = false) {},
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(R.string.connecting), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- game
+
+private fun missing(b: Board, white: Boolean): List<Int> {
+    val start = intArrayOf(0, 8, 2, 2, 2, 1, 0)
+    val have = IntArray(7)
+    for (p in b.sq) if (p != 0 && (p > 0) == white) have[abs(p)]++
+    val out = ArrayList<Int>()
+    for (t in intArrayOf(Board.Q, Board.R, Board.B, Board.N, Board.P)) {
+        repeat((start[t] - have[t]).coerceAtLeast(0)) { out.add(t) }
+    }
+    return out
+}
+
+@Composable
+private fun PlayerCard(name: String, white: Boolean, captured: List<Int>, active: Boolean, check: Boolean) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(if (white) Color(0xFFEDEFF5) else Color(0xFF222A3F))
+                    .border(2.dp, if (active) Teal else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "♚︎",
+                    fontSize = 24.sp,
+                    color = if (white) Color(0xFF14161C) else Color(0xFFFDFDFD),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Row {
+                    // captured pieces belong to the opposite colour
+                    captured.forEach { t ->
+                        Text(
+                            glyph(t),
+                            fontSize = 15.sp,
+                            color = if (white) Color(0xFF9AA6C4) else Color(0xFFE8ECF4),
+                        )
+                    }
+                }
+            }
+            if (check && active) {
+                Text(stringResource(R.string.check), color = Danger, fontWeight = FontWeight.Bold)
+            } else if (active) {
+                Text("●", color = Teal)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoveStrip(sans: List<String>) {
+    val pairs = sans.chunked(2)
+    val state = rememberLazyListState()
+    LaunchedEffect(pairs.size) { if (pairs.isNotEmpty()) state.animateScrollToItem(pairs.size - 1) }
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
+        if (pairs.isEmpty()) {
+            Text(
+                stringResource(R.string.moves_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            LazyRow(
+                state = state,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(pairs.size) { i ->
+                    Text(
+                        "${i + 1}. " + pairs[i].joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (i == pairs.size - 1) FontWeight.Bold else FontWeight.Normal,
+                        color = if (i == pairs.size - 1) Gold else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun resultTitle(g: GameUi): String {
+    val e = g.over ?: return ""
+    return when {
+        e.kind == EndKind.DISCONNECT -> stringResource(R.string.res_disconnected)
+        e.whiteWins == null -> stringResource(R.string.res_draw)
+        g.local -> stringResource(if (e.whiteWins == true) R.string.white_wins else R.string.black_wins)
+        e.whiteWins == g.myWhite -> stringResource(R.string.res_win)
+        else -> stringResource(R.string.res_loss)
+    }
+}
+
+@Composable
+private fun resultReason(kind: EndKind): String = stringResource(
+    when (kind) {
+        EndKind.CHECKMATE -> R.string.reason_checkmate
+        EndKind.STALEMATE -> R.string.reason_stalemate
+        EndKind.RESIGN -> R.string.reason_resign
+        EndKind.AGREED -> R.string.reason_agreed
+        EndKind.FIFTY -> R.string.reason_fifty
+        EndKind.MATERIAL -> R.string.reason_material
+        EndKind.REPETITION -> R.string.reason_repetition
+        EndKind.DISCONNECT -> R.string.reason_disconnect
+    },
+)
+
+@Composable
+fun GameScreen(vm: ChessViewModel, g: GameUi, myName: String, onHome: () -> Unit) {
+    var showOver by remember(g.over) { mutableStateOf(true) }
+    val b = g.board
+    val oppWhite = if (g.local) false else !g.myWhite
+    val flipped = !g.local && !g.myWhite
+    val oppName = if (g.local) stringResource(R.string.black)
+    else g.opponent.ifBlank { stringResource(R.string.opponent) }
+    val meName = if (g.local) stringResource(R.string.white) else myName
+    val check = b.inCheck()
+    val over = g.over != null
+
+    Box(Modifier.fillMaxSize()) {
+        CheckerBackdrop()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PlayerCard(
+                name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
+                active = !over && b.white == oppWhite, check = check,
+            )
+            BoardView(g, flipped, vm::onSquare, Modifier.fillMaxWidth())
+            PlayerCard(
+                name = meName, white = !oppWhite, captured = missing(b, oppWhite),
+                active = !over && b.white != oppWhite, check = check,
+            )
+            MoveStrip(g.sans)
+            if (!over) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = vm::resign, shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                    ) { Text(stringResource(R.string.resign)) }
+                    if (!g.local) {
+                        FilledTonalButton(
+                            onClick = vm::offerDraw, enabled = !g.drawPending,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(50.dp),
+                        ) { Text(stringResource(R.string.offer_draw)) }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onHome, shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                    ) { Text(stringResource(R.string.back_home)) }
+                    if (g.over?.kind != EndKind.DISCONNECT) {
+                        Button(
+                            onClick = vm::rematch, enabled = !g.rematchMine,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(50.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    when {
+                                        g.rematchMine -> R.string.rematch_waiting
+                                        g.rematchTheirs -> R.string.rematch_accept
+                                        else -> R.string.rematch
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // promotion chooser
+    g.pendingPromo?.let {
+        AlertDialog(
+            onDismissRequest = vm::cancelPromotion,
+            title = { Text(stringResource(R.string.promote_title)) },
+            text = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    val white = b.white
+                    for (t in intArrayOf(Board.Q, Board.R, Board.B, Board.N)) {
+                        Box(
+                            Modifier
+                                .size(58.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(BoardDark)
+                                .clickable { vm.choosePromotion(t) },
+                            contentAlignment = Alignment.Center,
+                        ) { PieceGlyph(t, white, 38f) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = vm::cancelPromotion) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    // incoming draw offer
+    if (g.drawOffered && !over) {
+        AlertDialog(
+            onDismissRequest = { vm.answerDraw(false) },
+            title = { Text(stringResource(R.string.draw_offered_title)) },
+            text = { Text(stringResource(R.string.draw_offered_body, oppName)) },
+            confirmButton = { TextButton(onClick = { vm.answerDraw(true) }) { Text(stringResource(R.string.accept)) } },
+            dismissButton = { TextButton(onClick = { vm.answerDraw(false) }) { Text(stringResource(R.string.decline)) } },
+        )
+    }
+
+    // game over
+    val end = g.over
+    if (end != null && showOver) {
+        AlertDialog(
+            onDismissRequest = { showOver = false },
+            title = { Text(resultTitle(g), fontWeight = FontWeight.Bold) },
+            text = { Text(resultReason(end.kind)) },
+            confirmButton = {
+                if (end.kind != EndKind.DISCONNECT) {
+                    TextButton(onClick = { showOver = false; vm.rematch() }, enabled = !g.rematchMine) {
+                        Text(stringResource(R.string.rematch))
+                    }
+                } else {
+                    TextButton(onClick = onHome) { Text(stringResource(R.string.back_home)) }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showOver = false }) { Text(stringResource(R.string.view_board)) } },
+        )
+    }
+}
