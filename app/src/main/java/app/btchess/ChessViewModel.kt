@@ -3,7 +3,6 @@ package app.btchess
 import android.app.Application
 import android.content.Context
 import android.os.Build
-import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,8 +33,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("btchess", Context.MODE_PRIVATE)
     private val bt = BtManager(app)
 
+    private val feedback = Feedback(app)
+
     private val _ui = MutableStateFlow(
-        UiState(name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18))
+        UiState(
+            name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18),
+            sound = prefs.getBoolean("sound", true),
+            vibrate = prefs.getBoolean("vibrate", true),
+        )
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
@@ -47,7 +52,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var scanJob: Job? = null
     private var beat: Job? = null
-    private var lastRx = 0L
     private var opponentName = ""
     private var keys = mutableListOf<String>()
 
@@ -57,6 +61,18 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val clean = n.replace("|", "").replace("\n", "").take(18)
         _ui.update { it.copy(name = clean) }
         prefs.edit().putString("name", clean).apply()
+    }
+
+    fun toggleSound() {
+        val on = !_ui.value.sound
+        _ui.update { it.copy(sound = on) }
+        prefs.edit().putBoolean("sound", on).apply()
+    }
+
+    fun toggleVibrate() {
+        val on = !_ui.value.vibrate
+        _ui.update { it.copy(vibrate = on) }
+        prefs.edit().putBoolean("vibrate", on).apply()
     }
 
     fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
@@ -156,18 +172,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private fun attach(l: BtLink) {
         link = l
         opponentName = l.remoteName
-        lastRx = SystemClock.elapsedRealtime()
         beat?.cancel()
         beat = viewModelScope.launch {
             while (true) {
                 delay(5_000)
                 if (link !== l) break
                 send("PING")
-                if (SystemClock.elapsedRealtime() - lastRx > 15_000) {
-                    l.close()
-                    onClosed(l)
-                    break
-                }
             }
         }
         l.start(
@@ -197,7 +207,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onLine(line: String) {
-        lastRx = SystemClock.elapsedRealtime()
         val parts = line.split("|", limit = 2)
         val arg = parts.getOrNull(1).orEmpty()
         when (parts[0]) {
@@ -299,7 +308,13 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             sans = g.sans + san, legal = nb.legal().toList(), over = end,
             pendingPromo = null, drawOffered = false, drawPending = false,
         )
-        if (!remote) send("MV|" + Board.uci(m))
+        if (!remote) {
+            send("MV|" + Board.uci(m))
+        } else if (end == null && !g.local) {
+            // the opponent just moved: it is my turn now
+            val s = _ui.value
+            feedback.yourTurn(s.sound, s.vibrate)
+        }
     }
 
     private fun finish(g: GameUi, end: GameEnd) {

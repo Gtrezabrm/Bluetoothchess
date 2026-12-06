@@ -173,7 +173,7 @@ private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
                     onBack = vm::goHome,
                     onPick = vm::connectTo,
                 )
-                Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, onHome = vm::goHome) }
+                Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, ui.sound, ui.vibrate, onHome = vm::goHome) }
             }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

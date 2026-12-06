@@ -14,6 +14,8 @@ data class UiState(
     val scanning: Boolean = false,
     val probing: Boolean = false,
     val showAll: Boolean = false,
+    val sound: Boolean = true,
+    val vibrate: Boolean = true,
     val connecting: Boolean = false,
     @StringRes val notice: Int? = null,
 )

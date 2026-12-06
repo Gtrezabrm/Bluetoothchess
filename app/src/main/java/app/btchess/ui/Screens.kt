@@ -359,6 +359,19 @@ private fun pieceValue(t: Int) = when (t) {
 }
 
 @Composable
+private fun ToggleChip(symbol: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (on) PanelHi else Panel)
+            .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, fontSize = 18.sp, color = if (on) Ink else Muted) }
+}
+
+@Composable
 private fun CapturedRow(types: List<Int>, capturedAreWhite: Boolean, lead: Int) {
     val counts = types.groupingBy { it }.eachCount()
     val chipBg = if (capturedAreWhite) PanelHi else Color(0xFFDCE4F0)
@@ -399,15 +412,11 @@ private fun PlayerCard(
                 Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(if (white) Color(0xFFEDEFF5) else Color(0xFF222A3F))
+                    .background(BoardDark)
                     .border(2.dp, if (active) Teal else Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    "♚︎",
-                    fontSize = 24.sp,
-                    color = if (white) Color(0xFF14161C) else Color(0xFFFDFDFD),
-                )
+                PieceGlyph(Board.K, white, 28f)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -482,7 +491,14 @@ private fun resultReason(kind: EndKind): String = stringResource(
 )
 
 @Composable
-fun GameScreen(vm: ChessViewModel, g: GameUi, myName: String, onHome: () -> Unit) {
+fun GameScreen(
+    vm: ChessViewModel,
+    g: GameUi,
+    myName: String,
+    sound: Boolean,
+    vibrate: Boolean,
+    onHome: () -> Unit,
+) {
     var showOver by remember(g.over) { mutableStateOf(true) }
     val b = g.board
     val oppWhite = if (g.local) false else !g.myWhite
@@ -505,6 +521,13 @@ fun GameScreen(vm: ChessViewModel, g: GameUi, myName: String, onHome: () -> Unit
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (!g.local) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ToggleChip(if (sound) "\uD83D\uDD0A" else "\uD83D\uDD07", sound, vm::toggleSound)
+                    Spacer(Modifier.width(8.dp))
+                    ToggleChip(if (vibrate) "\uD83D\uDCF3" else "\uD83D\uDCF4", vibrate, vm::toggleVibrate)
+                }
+            }
             PlayerCard(
                 name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
                 lead = (oppLead).coerceAtLeast(0),
