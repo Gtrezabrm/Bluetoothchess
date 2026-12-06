@@ -17,6 +17,10 @@
     <string name="scanning">Searching for nearby phones…</string>
     <string name="rescan">Search again</string>
     <string name="paired">Paired</string>
+    <string name="probing">Looking for games…</string>
+    <string name="show_all">All devices</string>
+    <string name="only_games">Games only</string>
+    <string name="no_host">No game found.\nAsk your friend to tap “Create game”, then search again.</string>
     <string name="no_devices">No phones found.\nMake sure your friend tapped “Create game”, then search again.</string>
     <string name="connecting">Connecting…</string>
 

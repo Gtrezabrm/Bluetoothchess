@@ -231,6 +231,10 @@ fun HostWaitScreen(onCancel: () -> Unit) {
 @Composable
 fun JoinScreen(
     devices: List<Peer>,
+    hosts: List<Peer>,
+    showAll: Boolean,
+    probing: Boolean,
+    onToggleAll: () -> Unit,
     scanning: Boolean,
     connecting: Boolean,
     onRescan: () -> Unit,
@@ -243,7 +247,10 @@ fun JoinScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onRescan, enabled = !scanning && !connecting) {
+                TextButton(onClick = onToggleAll) {
+                    Text(stringResource(if (showAll) R.string.only_games else R.string.show_all))
+                }
+                TextButton(onClick = onRescan, enabled = !scanning && !probing && !connecting) {
                     Text(stringResource(R.string.rescan))
                 }
             }
@@ -259,27 +266,28 @@ fun JoinScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
-            if (scanning) {
+            if (scanning || probing) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(R.string.scanning),
+                    stringResource(if (scanning) R.string.scanning else R.string.probing),
                     color = Teal,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
             Spacer(Modifier.height(8.dp))
-            if (devices.isEmpty() && !scanning) {
+            val list = if (showAll) devices else hosts
+            if (list.isEmpty() && !scanning && !probing) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        stringResource(R.string.no_devices),
+                        stringResource(if (showAll) R.string.no_devices else R.string.no_host),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(devices.sortedByDescending { it.paired }, key = { it.address }) { p ->
+                    items(list.sortedByDescending { it.paired }, key = { it.address }) { p ->
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.surface,

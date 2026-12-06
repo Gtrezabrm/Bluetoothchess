@@ -3,14 +3,17 @@ package app.btchess
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.btchess.bt.BtLink
 import app.btchess.bt.BtManager
 import app.btchess.bt.Peer
+import app.btchess.bt.ScanEvent
 import app.btchess.engine.Board
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +45,9 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private var link: BtLink? = null
     private var isHost = false
     private var job: Job? = null
+    private var scanJob: Job? = null
+    private var beat: Job? = null
+    private var lastRx = 0L
     private var opponentName = ""
     private var keys = mutableListOf<String>()
 
@@ -75,22 +81,41 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun goJoin() {
         leaveLink()
         isHost = false
-        _ui.update { it.copy(screen = Screen.JOIN, devices = bt.bonded(), scanning = true, notice = null) }
-        bt.startDiscovery(
-            onFound = { p ->
-                _ui.update { s ->
-                    if (s.devices.any { it.address == p.address }) s else s.copy(devices = s.devices + p)
+        _ui.update {
+            it.copy(
+                screen = Screen.JOIN, devices = bt.bonded(), hosts = emptyList(),
+                scanning = true, probing = false, showAll = false, notice = null,
+            )
+        }
+        scanJob = viewModelScope.launch {
+            bt.scan().collect { ev ->
+                when (ev) {
+                    is ScanEvent.Found -> _ui.update { s ->
+                        if (s.devices.any { it.address == ev.peer.address }) s else s.copy(devices = s.devices + ev.peer)
+                    }
+                    ScanEvent.DiscoveryDone -> _ui.update { it.copy(scanning = false, probing = true) }
+                    is ScanEvent.Host -> _ui.update { s ->
+                        if (s.hosts.any { it.address == ev.peer.address }) s else s.copy(hosts = s.hosts + ev.peer)
+                    }
+                    ScanEvent.Done -> {
+                        _ui.update { it.copy(scanning = false, probing = false) }
+                        val s = _ui.value
+                        if (s.hosts.size == 1 && !s.showAll && !s.connecting) connectTo(s.hosts[0])
+                    }
                 }
-            },
-            onDone = { _ui.update { it.copy(scanning = false) } },
-        )
+            }
+        }
     }
+
+    fun toggleShowAll() = _ui.update { it.copy(showAll = !it.showAll) }
 
     fun rescan() = goJoin()
 
     fun connectTo(p: Peer) {
+        scanJob?.cancel()
+        scanJob = null
         bt.stopDiscovery()
-        _ui.update { it.copy(connecting = true, scanning = false) }
+        _ui.update { it.copy(connecting = true, scanning = false, probing = false) }
         job = viewModelScope.launch {
             val l = bt.connect(p)
             if (l == null) {
@@ -116,6 +141,10 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private fun leaveLink() {
         job?.cancel()
         job = null
+        scanJob?.cancel()
+        scanJob = null
+        beat?.cancel()
+        beat = null
         bt.stopListening()
         bt.stopDiscovery()
         link?.close()
@@ -127,6 +156,20 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private fun attach(l: BtLink) {
         link = l
         opponentName = l.remoteName
+        lastRx = SystemClock.elapsedRealtime()
+        beat?.cancel()
+        beat = viewModelScope.launch {
+            while (true) {
+                delay(5_000)
+                if (link !== l) break
+                send("PING")
+                if (SystemClock.elapsedRealtime() - lastRx > 15_000) {
+                    l.close()
+                    onClosed(l)
+                    break
+                }
+            }
+        }
         l.start(
             onLine = { line -> viewModelScope.launch { onLine(line) } },
             onClosed = { viewModelScope.launch { onClosed(l) } },
@@ -154,6 +197,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onLine(line: String) {
+        lastRx = SystemClock.elapsedRealtime()
         val parts = line.split("|", limit = 2)
         val arg = parts.getOrNull(1).orEmpty()
         when (parts[0]) {

@@ -163,6 +163,10 @@ private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
                 Screen.HOST_WAIT -> HostWaitScreen(onCancel = vm::goHome)
                 Screen.JOIN -> JoinScreen(
                     devices = ui.devices,
+                    hosts = ui.hosts,
+                    showAll = ui.showAll,
+                    probing = ui.probing,
+                    onToggleAll = vm::toggleShowAll,
                     scanning = ui.scanning,
                     connecting = ui.connecting,
                     onRescan = vm::rescan,

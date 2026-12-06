@@ -20,10 +20,12 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Engine tests + debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - name: Engine tests + APKs
+        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BluetoothChess-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: BluetoothChess-apks
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk

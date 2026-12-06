@@ -12,12 +12,29 @@ android {
         applicationId = "app.btchess"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // CI bumps this on every run so each new APK installs over the previous one.
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = run
+        versionName = "1.0.$run"
+        resourceConfigurations += listOf("en", "fa")
+    }
+
+    // One fixed key for debug AND release builds, so every build updates the installed app.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("btchess.jks")
+            storePassword = "btchess123"
+            keyAlias = "btchess"
+            keyPassword = "btchess123"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
+            signingConfig = signingConfigs.getByName("shared")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

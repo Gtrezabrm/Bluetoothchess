@@ -10,7 +10,10 @@ data class UiState(
     val screen: Screen = Screen.HOME,
     val name: String = "",
     val devices: List<Peer> = emptyList(),
+    val hosts: List<Peer> = emptyList(),
     val scanning: Boolean = false,
+    val probing: Boolean = false,
+    val showAll: Boolean = false,
     val connecting: Boolean = false,
     @StringRes val notice: Int? = null,
 )

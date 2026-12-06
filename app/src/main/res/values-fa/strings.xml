@@ -17,6 +17,10 @@
     <string name="scanning">در حال جستجوی گوشی‌های اطراف…</string>
     <string name="rescan">جستجوی دوباره</string>
     <string name="paired">جفت‌شده</string>
+    <string name="probing">در حال یافتن بازی…</string>
+    <string name="show_all">همه دستگاه‌ها</string>
+    <string name="only_games">فقط بازی‌ها</string>
+    <string name="no_host">بازی‌ای پیدا نشد.\nاز دوستتان بخواهید «ساخت بازی» را بزند و دوباره جستجو کنید.</string>
     <string name="no_devices">گوشی‌ای پیدا نشد.\nمطمئن شوید دوستتان «ساخت بازی» را زده است و دوباره جستجو کنید.</string>
     <string name="connecting">در حال اتصال…</string>
 
