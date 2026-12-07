@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">شطرنج بلوتوث</string>
-    <string name="tagline">دو گوشی، یک صفحه.\nبدون نیاز به اینترنت، با بلوتوث شطرنج بازی کنید.</string>
+    <string name="tagline">دو گوشی، یک صفحه‌ی شطرنج.\nبدون نیاز به اینترنت، با بلوتوث شطرنج بازی کنید.</string>
     <string name="your_name">نام شما</string>
     <string name="create_game">ساخت بازی</string>
     <string name="join_game">پیوستن به بازی</string>
@@ -17,7 +17,7 @@
     <string name="scanning">در حال جستجوی گوشی‌های اطراف…</string>
     <string name="rescan">جستجوی دوباره</string>
     <string name="paired">جفت‌شده</string>
-    <string name="probing">در حال یافتن بازی…</string>
+    <string name="probing">در حال بررسی %1$s…</string>
     <string name="show_all">همه دستگاه‌ها</string>
     <string name="only_games">فقط بازی‌ها</string>
     <string name="no_host">بازی‌ای پیدا نشد.\nاز دوستتان بخواهید «ساخت بازی» را بزند و دوباره جستجو کنید.</string>
@@ -26,7 +26,11 @@
 
     <string name="connect_failed">اتصال برقرار نشد. دوباره تلاش کنید.</string>
     <string name="host_failed">بازی شروع نشد. بلوتوث را بررسی کنید و دوباره تلاش کنید.</string>
-    <string name="perm_needed">برای بازی، مجوز بلوتوث لازم است.</string>
+    <string name="perm_needed">برای بازی به مجوز بلوتوث (در اندروید ۱۱ و قدیمی‌تر مجوز مکان) نیاز است.</string>
+    <string name="location_off">موقعیت مکانی را در تنظیمات روشن کنید، وگرنه گوشی‌های اطراف پیدا نمی‌شوند.</string>
+    <string name="turn">نوبت</string>
+    <string name="resign_title">تسلیم می‌شوید؟</string>
+    <string name="resign_body">بازی با تسلیم تمام می‌شود.</string>
     <string name="bt_off">بلوتوث باید روشن باشد.</string>
     <string name="bt_unsupported">این دستگاه بلوتوث ندارد.</string>
 
@@ -41,7 +45,7 @@
     <string name="draw_sent">پیشنهاد مساوی ارسال شد</string>
     <string name="draw_declined">پیشنهاد مساوی رد شد</string>
     <string name="draw_offered_title">پیشنهاد مساوی</string>
-    <string name="draw_offered_body">%1$s پیشنهاد مساوی می‌دهد. قبول می‌کنید؟</string>
+    <string name="draw_offered_body">%1$s پیشنهاد مساوی داده است. می‌پذیرید؟</string>
     <string name="accept">قبول</string>
     <string name="decline">رد</string>
 
@@ -49,7 +53,7 @@
 
     <string name="leave_title">ترک بازی؟</string>
     <string name="leave_body">بازی تمام می‌شود و ارتباط حریف قطع خواهد شد.</string>
-    <string name="leave">ترک کردن</string>
+    <string name="leave">خروج</string>
     <string name="stay">ماندن</string>
 
     <string name="res_win">شما برنده شدید! 🎉</string>
@@ -70,5 +74,5 @@
     <string name="rematch_waiting">در انتظار حریف…</string>
     <string name="rematch_accept">پذیرش بازی مجدد</string>
     <string name="back_home">خانه</string>
-    <string name="view_board">دیدن صفحه</string>
+    <string name="view_board">مشاهده‌ی صفحه</string>
 </resources>

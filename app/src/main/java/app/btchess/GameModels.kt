@@ -10,7 +10,7 @@ data class UiState(
     val screen: Screen = Screen.HOME,
     val name: String = "",
     val devices: List<Peer> = emptyList(),
-    val hosts: List<Peer> = emptyList(),
+    val probingName: String = "",
     val scanning: Boolean = false,
     val probing: Boolean = false,
     val showAll: Boolean = false,
@@ -41,4 +41,5 @@ data class GameUi(
     val drawPending: Boolean = false,
     val rematchMine: Boolean = false,
     val rematchTheirs: Boolean = false,
+    val opponentGone: Boolean = false,
 )

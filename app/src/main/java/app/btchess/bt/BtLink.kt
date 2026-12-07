@@ -10,7 +10,15 @@ import java.util.concurrent.Executors
 /** Same UUID on both phones = they can find each other's RFCOMM service. */
 val APP_UUID: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b10")
 
-data class Peer(val name: String, val address: String, val paired: Boolean, val device: BluetoothDevice)
+const val NAME_PREFIX = "BTChess:"
+
+data class Peer(
+    val name: String,
+    val address: String,
+    val paired: Boolean,
+    val device: BluetoothDevice,
+    val host: Boolean = false,
+)
 
 /**
  * A connected RFCOMM socket speaking a tiny line protocol ("CMD|arg\n").

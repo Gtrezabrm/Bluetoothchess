@@ -2,70 +2,74 @@ package app.btchess
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.os.Handler
-import android.os.Looper
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import kotlin.math.PI
-import kotlin.math.sin
+import android.os.VibratorManager
 
-/** Tiny, quiet "your turn" cue: a soft synthesized blip and a very short vibration. No audio assets. */
+/**
+ * "Your turn" cue built from stock Android pieces: the phone's own notification sound
+ * (so it is familiar and follows the notification volume / silent mode) and a predefined,
+ * gentle double-click haptic sent with notification attributes so it is not treated as touch feedback.
+ */
 class Feedback(ctx: Context) {
-    private val rate = 22050
-    private val pcm: ShortArray = run {
-        val n = rate * 110 / 1000
-        ShortArray(n) { i ->
-            val env = sin(PI * i / n) // smooth fade in/out, so no click
-            val tone = sin(2 * PI * 740.0 * i / rate) + 0.35 * sin(2 * PI * 1480.0 * i / rate)
-            (tone * env * 0.12 * Short.MAX_VALUE).toInt().toShort()
-        }
-    }
+    private val app = ctx.applicationContext
+    private var ringtone: Ringtone? = null // strong reference, otherwise it can be GC'd mid-play
 
     @Suppress("DEPRECATION")
-    private val vibrator = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    private val main = Handler(Looper.getMainLooper())
+    private val vibrator: Vibrator? =
+        if (Build.VERSION.SDK_INT >= 31) {
+            (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
 
     fun yourTurn(sound: Boolean, vibrate: Boolean) {
-        if (sound) playBlip()
+        if (sound) playSound()
         if (vibrate) buzz()
     }
 
-    private fun playBlip() {
+    private fun playSound() {
         try {
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(rate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(pcm.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            track.write(pcm, 0, pcm.size)
-            track.play()
-            main.postDelayed({
-                try {
-                    track.release()
-                } catch (_: Exception) {
-                }
-            }, 400)
+            val uri = RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ringtone?.stop()
+            ringtone = RingtoneManager.getRingtone(app, uri)?.apply {
+                audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                if (Build.VERSION.SDK_INT >= 28) volume = 0.7f
+                play()
+            }
         } catch (_: Exception) {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun buzz() {
         try {
-            vibrator?.takeIf { it.hasVibrator() }?.vibrate(VibrationEffect.createOneShot(30, 70))
+            val v = vibrator ?: return
+            if (!v.hasVibrator()) return
+            val effect = if (Build.VERSION.SDK_INT >= 29) {
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+            } else {
+                VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1)
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION))
+            } else {
+                v.vibrate(
+                    effect,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+            }
         } catch (_: Exception) {
         }
     }

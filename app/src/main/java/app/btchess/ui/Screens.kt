@@ -1,6 +1,14 @@
 package app.btchess.ui
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -111,6 +119,32 @@ fun Logo(size: Int = 104) {
 // ---------------------------------------------------------------- home
 
 @Composable
+fun LanguageSwitch(modifier: Modifier = Modifier) {
+    val current = LocalConfiguration.current.locales[0].language
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("fa" to "\u0641\u0627\u0631\u0633\u06CC", "en" to "English").forEach { (tag, label) ->
+            val on = current == tag
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) Gold else PanelHi)
+                    .clickable(enabled = !on) {
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                    }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    label,
+                    color = if (on) Color(0xFF2A1B00) else Ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun HomeScreen(
     name: String,
     onName: (String) -> Unit,
@@ -120,10 +154,12 @@ fun HomeScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop()
+        LanguageSwitch(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp))
         Column(
             Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,6 +270,7 @@ fun JoinScreen(
     hosts: List<Peer>,
     showAll: Boolean,
     probing: Boolean,
+    probingName: String,
     onToggleAll: () -> Unit,
     scanning: Boolean,
     connecting: Boolean,
@@ -270,7 +307,7 @@ fun JoinScreen(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(if (scanning) R.string.scanning else R.string.probing),
+                    if (scanning) stringResource(R.string.scanning) else stringResource(R.string.probing, probingName),
                     color = Teal,
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -420,13 +457,13 @@ private fun PlayerCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 CapturedRow(captured, capturedAreWhite = !white, lead = lead)
             }
             if (check && active) {
                 Text(stringResource(R.string.check), color = Danger, fontWeight = FontWeight.Bold)
             } else if (active) {
-                Text("●", color = Teal)
+                Text(stringResource(R.string.turn), color = Teal, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -500,6 +537,7 @@ fun GameScreen(
     onHome: () -> Unit,
 ) {
     var showOver by remember(g.over) { mutableStateOf(true) }
+    var confirmResign by remember { mutableStateOf(false) }
     val b = g.board
     val oppWhite = if (g.local) false else !g.myWhite
     val flipped = !g.local && !g.myWhite
@@ -539,11 +577,11 @@ fun GameScreen(
                 lead = (-oppLead).coerceAtLeast(0),
                 active = !over && b.white != oppWhite, check = check,
             )
-            MoveStrip(g.sans)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { MoveStrip(g.sans) }
             if (!over) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = vm::resign, shape = RoundedCornerShape(16.dp),
+                        onClick = { confirmResign = true }, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.resign)) }
                     if (!g.local) {
@@ -560,7 +598,7 @@ fun GameScreen(
                         onClick = onHome, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.back_home)) }
-                    if (g.over?.kind != EndKind.DISCONNECT) {
+                    if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(
                             onClick = vm::rematch, enabled = !g.rematchMine,
                             shape = RoundedCornerShape(16.dp),
@@ -580,6 +618,20 @@ fun GameScreen(
                 }
             }
         }
+    }
+
+    if (confirmResign) {
+        AlertDialog(
+            onDismissRequest = { confirmResign = false },
+            title = { Text(stringResource(R.string.resign_title)) },
+            text = { Text(stringResource(R.string.resign_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmResign = false; vm.resign() }) { Text(stringResource(R.string.resign)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmResign = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 
     // promotion chooser
@@ -610,7 +662,7 @@ fun GameScreen(
     // incoming draw offer
     if (g.drawOffered && !over) {
         AlertDialog(
-            onDismissRequest = { vm.answerDraw(false) },
+            onDismissRequest = {},
             title = { Text(stringResource(R.string.draw_offered_title)) },
             text = { Text(stringResource(R.string.draw_offered_body, oppName)) },
             confirmButton = { TextButton(onClick = { vm.answerDraw(true) }) { Text(stringResource(R.string.accept)) } },
@@ -626,7 +678,7 @@ fun GameScreen(
             title = { Text(resultTitle(g), fontWeight = FontWeight.Bold) },
             text = { Text(resultReason(end.kind)) },
             confirmButton = {
-                if (end.kind != EndKind.DISCONNECT) {
+                if (end.kind != EndKind.DISCONNECT && !g.opponentGone) {
                     TextButton(onClick = { showOver = false; vm.rematch() }, enabled = !g.rematchMine) {
                         Text(stringResource(R.string.rematch))
                     }

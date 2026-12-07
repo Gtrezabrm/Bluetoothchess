@@ -17,7 +17,7 @@
     <string name="scanning">Searching for nearby phones…</string>
     <string name="rescan">Search again</string>
     <string name="paired">Paired</string>
-    <string name="probing">Looking for games…</string>
+    <string name="probing">Checking %1$s…</string>
     <string name="show_all">All devices</string>
     <string name="only_games">Games only</string>
     <string name="no_host">No game found.\nAsk your friend to tap “Create game”, then search again.</string>
@@ -26,7 +26,11 @@
 
     <string name="connect_failed">Could not connect. Try again.</string>
     <string name="host_failed">Could not start the game. Check Bluetooth and try again.</string>
-    <string name="perm_needed">Bluetooth permission is required to play.</string>
+    <string name="perm_needed">Bluetooth permission is required to play (Location on Android 11 and older).</string>
+    <string name="location_off">Turn on Location in system settings, otherwise nearby phones cannot be found.</string>
+    <string name="turn">Turn</string>
+    <string name="resign_title">Resign?</string>
+    <string name="resign_body">The game will end by resignation.</string>
     <string name="bt_off">Bluetooth must be turned on.</string>
     <string name="bt_unsupported">This device has no Bluetooth.</string>
 

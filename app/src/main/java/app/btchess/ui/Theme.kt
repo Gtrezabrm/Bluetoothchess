@@ -19,7 +19,7 @@ val Ink = Color(0xFFE8ECF4)
 val Muted = Color(0xFF8D98B3)
 val Danger = Color(0xFFFF6B6B)
 
-val BoardLight = Color(0xFFDCE4F0)
+val BoardLight = Color(0xFFCBD7EA)
 val BoardDark = Color(0xFF5C7AA8)
 
 private val Scheme = darkColorScheme(

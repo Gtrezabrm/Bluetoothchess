@@ -12,11 +12,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -26,16 +26,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 sealed interface ScanEvent {
-    /** Any nearby device (used by the "show all devices" list). */
+    /** A nearby device was seen (or its name changed). */
     data class Found(val peer: Peer) : ScanEvent
 
-    /** Radio discovery finished; SDP probing of candidates starts. */
+    /** Radio discovery finished or was cut short because a host was recognised. */
     data object DiscoveryDone : ScanEvent
 
-    /** Confirmed: this phone is hosting a Bluetooth Chess game. */
-    data class Host(val peer: Peer) : ScanEvent
+    /** Now trying to connect to this candidate. */
+    data class Probe(val peer: Peer) : ScanEvent
 
-    /** Everything finished. */
+    /** Connected to a host. */
+    data class Joined(val link: BtLink) : ScanEvent
+
+    /** No host answered. */
     data object Done : ScanEvent
 }
 
@@ -51,6 +54,7 @@ class BtManager(private val ctx: Context) {
     @Volatile
     private var server: BluetoothServerSocket? = null
     private var receiver: BroadcastReceiver? = null
+    private val namePrefs = ctx.getSharedPreferences("btchess_bt", Context.MODE_PRIVATE)
 
     fun bonded(): List<Peer> = try {
         adapter?.bondedDevices.orEmpty().map { Peer(it.name ?: it.address, it.address, true, it) }
@@ -70,7 +74,13 @@ class BtManager(private val ctx: Context) {
             } catch (_: IOException) {
             }
             server = null
-            BtLink(sock)
+            val l = BtLink(sock)
+            if (!isActive) {
+                l.close()
+                null
+            } else {
+                l
+            }
         } catch (e: IOException) {
             null
         } catch (e: SecurityException) {
@@ -86,29 +96,37 @@ class BtManager(private val ctx: Context) {
         server = null
     }
 
-    /** Guest: connect to a host (two attempts, classic Bluetooth is flaky on the first try). */
+    /** Guest: connect to a chosen host (two attempts, classic Bluetooth is flaky on the first try). */
     suspend fun connect(p: Peer): BtLink? = withContext(Dispatchers.IO) {
         stopDiscovery()
-        var result: BtLink? = null
-        var attempt = 0
-        while (result == null && attempt < 2) {
-            attempt++
-            var sock: BluetoothSocket? = null
-            try {
-                sock = p.device.createInsecureRfcommSocketToServiceRecord(APP_UUID)
-                sock.connect()
-                result = BtLink(sock)
-            } catch (e: IOException) {
-                try {
-                    sock?.close()
-                } catch (_: IOException) {
-                }
-                Thread.sleep(500)
-            } catch (e: SecurityException) {
-                break
-            }
+        val l = tryConnect(p.device, 2)
+        if (!isActive) {
+            l?.close()
+            null
+        } else {
+            l
         }
-        result
+    }
+
+    /** Host: show up as "BTChess:<player>" so guests recognise this phone instantly. */
+    fun advertise(player: String) {
+        val a = adapter ?: return
+        try {
+            val cur = a.name ?: return
+            if (!cur.startsWith(NAME_PREFIX)) namePrefs.edit().putString("orig", cur).apply()
+            a.name = NAME_PREFIX + player.take(18)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** Put the phone's own Bluetooth name back (safe to call any time). */
+    fun restoreName() {
+        val orig = namePrefs.getString("orig", null) ?: return
+        try {
+            adapter?.name = orig
+        } catch (_: SecurityException) {
+        }
+        namePrefs.edit().remove("orig").apply()
     }
 
     fun startDiscovery(onFound: (Peer) -> Unit, onDone: () -> Unit) {
@@ -168,58 +186,72 @@ class BtManager(private val ctx: Context) {
             major == BluetoothClass.Device.Major.COMPUTER
     }
 
-    @Suppress("DEPRECATION")
-    private fun uuidsFrom(i: Intent, d: BluetoothDevice?): List<ParcelUuid> {
-        val fromIntent = i.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID)
-            ?.filterIsInstance<ParcelUuid>().orEmpty()
-        if (fromIntent.isNotEmpty()) return fromIntent
-        return try {
-            d?.uuids?.toList().orEmpty()
+    private fun peerFrom(d: BluetoothDevice, nameExtra: String?): Peer {
+        val raw = (nameExtra ?: try {
+            d.name
         } catch (e: SecurityException) {
-            emptyList()
+            null
+        })?.takeIf { it.isNotBlank() }
+        val host = raw?.startsWith(NAME_PREFIX) == true
+        val shown = when {
+            host -> raw!!.removePrefix(NAME_PREFIX).ifBlank { d.address }
+            else -> raw ?: d.address
         }
+        return Peer(shown, d.address, d.bondState == BluetoothDevice.BOND_BONDED, d, host)
+    }
+
+    /** One blocking connection attempt series. Never throws. */
+    private fun tryConnect(d: BluetoothDevice, attempts: Int): BtLink? {
+        try {
+            adapter?.cancelDiscovery()
+        } catch (_: SecurityException) {
+        }
+        for (n in 0 until attempts) {
+            var sock: BluetoothSocket? = null
+            try {
+                sock = d.createInsecureRfcommSocketToServiceRecord(APP_UUID)
+                sock.connect()
+                return BtLink(sock)
+            } catch (e: IOException) {
+                try {
+                    sock?.close()
+                } catch (_: IOException) {
+                }
+                if (n < attempts - 1) Thread.sleep(500)
+            } catch (e: SecurityException) {
+                return null
+            }
+        }
+        return null
     }
 
     /**
-     * Discovery followed by one-by-one SDP probing: only phones that publish our service UUID
-     * (= are hosting a game) are reported as [ScanEvent.Host]. Cancelling the collector cleans up.
+     * Finds a game by itself: discovery (stopped early as soon as a phone named "BTChess:..." shows
+     * up), then it tries to connect to the candidates one by one. The first phone that really
+     * hosts a game answers and we are joined. Cancelling the collector cleans everything up.
      */
     fun scan(): Flow<ScanEvent> = callbackFlow {
         val seen = java.util.Collections.synchronizedMap(LinkedHashMap<String, Peer>())
-        val sdp = Channel<Pair<String, Boolean>>(Channel.UNLIMITED)
         val finished = CompletableDeferred<Unit>()
+        val fast = CompletableDeferred<Unit>()
 
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 when (i.action) {
                     BluetoothDevice.ACTION_FOUND -> {
                         val d = deviceFrom(i) ?: return
-                        val n = i.getStringExtra(BluetoothDevice.EXTRA_NAME)
-                            ?: try {
-                                d.name
-                            } catch (e: SecurityException) {
-                                null
-                            }
-                        val p = Peer(
-                            n?.takeIf { it.isNotBlank() } ?: d.address,
-                            d.address,
-                            d.bondState == BluetoothDevice.BOND_BONDED,
-                            d,
-                        )
-                        if (seen.put(p.address, p) == null) trySend(ScanEvent.Found(p))
+                        val p = peerFrom(d, i.getStringExtra(BluetoothDevice.EXTRA_NAME))
+                        val prev = seen.put(p.address, p)
+                        if (prev == null || prev.name != p.name || prev.host != p.host) trySend(ScanEvent.Found(p))
+                        if (p.host) fast.complete(Unit)
                     }
                     BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> finished.complete(Unit)
-                    BluetoothDevice.ACTION_UUID -> {
-                        val d = deviceFrom(i) ?: return
-                        sdp.trySend(d.address to uuidsFrom(i, d).any { it.uuid == APP_UUID })
-                    }
                 }
             }
         }
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
-            addAction(BluetoothDevice.ACTION_UUID)
         }
         ContextCompat.registerReceiver(ctx, r, filter, ContextCompat.RECEIVER_EXPORTED)
 
@@ -232,34 +264,30 @@ class BtManager(private val ctx: Context) {
         if (!started) finished.complete(Unit)
 
         launch(Dispatchers.IO) {
-            finished.await()
+            while (!finished.isCompleted && !fast.isCompleted) delay(100)
             try {
                 adapter?.cancelDiscovery()
             } catch (_: SecurityException) {
             }
             trySend(ScanEvent.DiscoveryDone)
-            val candidates = synchronized(seen) { seen.values.toList() }
-                .filter { likelyPhone(it.device) }
-                .take(8)
-            for (p in candidates) {
-                while (sdp.tryReceive().isSuccess) {
-                    // drop stale answers
+            val snapshot = synchronized(seen) { seen.values.toList() }
+            val ordered = (
+                snapshot.filter { it.host } +
+                    snapshot.filter { !it.host && likelyPhone(it.device) }.sortedByDescending { it.paired }
+                ).take(12)
+            for (p in ordered) {
+                if (!isActive) return@launch
+                trySend(ScanEvent.Probe(p))
+                val link = tryConnect(p.device, if (p.host) 2 else 1)
+                if (!isActive) {
+                    link?.close()
+                    return@launch
                 }
-                val ok = try {
-                    p.device.fetchUuidsWithSdp()
-                } catch (e: SecurityException) {
-                    false
+                if (link != null) {
+                    trySend(ScanEvent.Joined(link))
+                    close()
+                    return@launch
                 }
-                if (!ok) continue
-                val isHost = withTimeoutOrNull(7_000) {
-                    var res: Boolean? = null
-                    while (res == null) {
-                        val (addr, has) = sdp.receive()
-                        if (addr == p.address) res = has
-                    }
-                    res
-                } ?: false
-                if (isHost) trySend(ScanEvent.Host(p))
             }
             trySend(ScanEvent.Done)
             close()

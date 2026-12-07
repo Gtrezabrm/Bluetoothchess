@@ -35,6 +35,10 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     private val feedback = Feedback(app)
 
+    init {
+        bt.restoreName() // in case the app was killed while hosting
+    }
+
     private val _ui = MutableStateFlow(
         UiState(
             name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18),
@@ -58,7 +62,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- home / lobby ----------
 
     fun setName(n: String) {
-        val clean = n.replace("|", "").replace("\n", "").take(18)
+        val clean = n.replace("|", "").replace("\n", "").replace("\r", "").take(18)
         _ui.update { it.copy(name = clean) }
         prefs.edit().putString("name", clean).apply()
     }
@@ -81,6 +85,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun startHosting() {
         leaveLink()
         isHost = true
+        bt.advertise(_ui.value.name)
         _ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null) }
         job = viewModelScope.launch {
             val l = bt.accept()
@@ -99,7 +104,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         isHost = false
         _ui.update {
             it.copy(
-                screen = Screen.JOIN, devices = bt.bonded(), hosts = emptyList(),
+                screen = Screen.JOIN, devices = bt.bonded(), probingName = "",
                 scanning = true, probing = false, showAll = false, notice = null,
             )
         }
@@ -107,17 +112,19 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             bt.scan().collect { ev ->
                 when (ev) {
                     is ScanEvent.Found -> _ui.update { s ->
-                        if (s.devices.any { it.address == ev.peer.address }) s else s.copy(devices = s.devices + ev.peer)
+                        val i = s.devices.indexOfFirst { it.address == ev.peer.address }
+                        s.copy(
+                            devices = if (i < 0) s.devices + ev.peer
+                            else s.devices.toMutableList().also { it[i] = ev.peer },
+                        )
                     }
-                    ScanEvent.DiscoveryDone -> _ui.update { it.copy(scanning = false, probing = true) }
-                    is ScanEvent.Host -> _ui.update { s ->
-                        if (s.hosts.any { it.address == ev.peer.address }) s else s.copy(hosts = s.hosts + ev.peer)
+                    ScanEvent.DiscoveryDone -> _ui.update { it.copy(scanning = false) }
+                    is ScanEvent.Probe -> _ui.update { it.copy(probing = true, probingName = ev.peer.name) }
+                    is ScanEvent.Joined -> {
+                        _ui.update { it.copy(probing = false, connecting = true) }
+                        attach(ev.link)
                     }
-                    ScanEvent.Done -> {
-                        _ui.update { it.copy(scanning = false, probing = false) }
-                        val s = _ui.value
-                        if (s.hosts.size == 1 && !s.showAll && !s.connecting) connectTo(s.hosts[0])
-                    }
+                    ScanEvent.Done -> _ui.update { it.copy(probing = false) }
                 }
             }
         }
@@ -165,6 +172,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         bt.stopDiscovery()
         link?.close()
         link = null
+        bt.restoreName()
     }
 
     // ---------- connection ----------
@@ -185,6 +193,18 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             onClosed = { viewModelScope.launch { onClosed(l) } },
         )
         send("HI|" + _ui.value.name)
+        if (isHost) bt.restoreName() // a guest is connected, no need to advertise any more
+        if (!isHost) {
+            // the host must send START right away; otherwise give up instead of hanging forever
+            viewModelScope.launch {
+                delay(8_000)
+                if (link === l && _game.value == null) {
+                    l.close()
+                    link = null
+                    _ui.update { it.copy(connecting = false, notice = R.string.connect_failed) }
+                }
+            }
+        }
         if (isHost) {
             val hostWhite = Random.nextBoolean()
             send("START|" + if (hostWhite) "1" else "0")
@@ -202,7 +222,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         if (g == null) {
             _ui.update { it.copy(connecting = false, screen = Screen.HOME, notice = R.string.connect_failed) }
         } else if (g.over == null) {
-            _game.value = g.copy(over = GameEnd(EndKind.DISCONNECT, null), selected = -1, targets = emptySet())
+            _game.value = g.copy(
+                over = GameEnd(EndKind.DISCONNECT, null), selected = -1, targets = emptySet(),
+                pendingPromo = null, drawOffered = false, drawPending = false,
+            )
+        } else {
+            _game.value = g.copy(opponentGone = true)
         }
     }
 
@@ -273,6 +298,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     fun choosePromotion(piece: Int) {
         val g = _game.value ?: return
+        if (g.over != null) return
         val m = g.pendingPromo?.firstOrNull { Board.promoOf(it) == piece } ?: return
         play(m, remote = false)
     }
@@ -290,6 +316,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun play(m: Int, remote: Boolean) {
         val g = _game.value ?: return
+        if (g.over != null) return
         val b = g.board
         val san = b.san(m)
         val nb = b.make(m)

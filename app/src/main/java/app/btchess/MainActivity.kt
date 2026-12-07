@@ -4,10 +4,12 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.graphics.Color
+import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.btchess.ui.BtChessTheme
 import app.btchess.ui.GameScreen
@@ -40,7 +44,7 @@ import app.btchess.ui.HomeScreen
 import app.btchess.ui.HostWaitScreen
 import app.btchess.ui.JoinScreen
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val vm: ChessViewModel by viewModels()
     private var pending: (() -> Unit)? = null
 
@@ -67,20 +71,22 @@ class MainActivity : ComponentActivity() {
     private val discoverableLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
-    private fun neededPermissions(): List<String> =
+    private fun neededPermissions(host: Boolean): List<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            listOf(
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-            )
+            if (host) {
+                listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+            } else {
+                listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            }
+        } else if (host) {
+            emptyList()
         } else {
             listOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
 
-    private fun ensureReady(action: () -> Unit) {
+    private fun ensureReady(host: Boolean, action: () -> Unit) {
         pending = action
-        val missing = neededPermissions().filter {
+        val missing = neededPermissions(host).filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) permLauncher.launch(missing.toTypedArray()) else enableThenRun()
@@ -106,13 +112,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         setContent {
             BtChessTheme {
                 App(
                     vm = vm,
                     onCreate = {
-                        ensureReady {
+                        ensureReady(host = true) {
                             discoverableLauncher.launch(
                                 Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
                                     .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
@@ -120,7 +126,16 @@ class MainActivity : ComponentActivity() {
                             vm.startHosting()
                         }
                     },
-                    onJoin = { ensureReady { vm.goJoin() } },
+                    onJoin = {
+                        ensureReady(host = false) {
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+                                !LocationManagerCompat.isLocationEnabled(getSystemService(LocationManager::class.java))
+                            ) {
+                                vm.notify(R.string.location_off)
+                            }
+                            vm.goJoin()
+                        }
+                    },
                 )
             }
         }
@@ -163,7 +178,8 @@ private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
                 Screen.HOST_WAIT -> HostWaitScreen(onCancel = vm::goHome)
                 Screen.JOIN -> JoinScreen(
                     devices = ui.devices,
-                    hosts = ui.hosts,
+                    hosts = ui.devices.filter { it.host },
+                    probingName = ui.probingName,
                     showAll = ui.showAll,
                     probing = ui.probing,
                     onToggleAll = vm::toggleShowAll,
