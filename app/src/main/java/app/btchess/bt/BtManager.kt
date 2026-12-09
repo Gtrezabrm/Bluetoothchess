@@ -365,15 +365,21 @@ class BtManager(private val ctx: Context) {
                 a.cancelDiscovery()
                 if (a.isDiscovering) delay(700)
 
-                // PHASE 1: last opponent and paired phones, no discovery needed
+                // PHASE 1: try only the last successful peer before starting discovery.
+                // Probing every paired phone can delay discovery by several full socket timeouts.
                 trySend(ScanEvent.Phase(ScanPhase.BONDED))
                 val last = namePrefs.getString("last_peer", null)
-                val bonded = a.bondedDevices.orEmpty().filter { phoneish(it) }
-                    .sortedByDescending { it.address == last }.take(3)
-                bonded.forEach { upsert(it, null, Short.MIN_VALUE.toInt(), "BOND ") }
-                for (d in bonded) {
-                    val p = snapshot().first { it.address == d.address }
-                    if (probe(p, 1, 4_500)) return@launch
+                if (!last.isNullOrBlank()) {
+                    val previousPeer = try {
+                        a.getRemoteDevice(last)
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                    if (previousPeer != null && phoneish(previousPeer)) {
+                        upsert(previousPeer, null, Short.MIN_VALUE.toInt(), "LAST ")
+                        val p = snapshot().first { it.address == previousPeer.address }
+                        if (probe(p, 1, 3_500)) return@launch
+                    }
                 }
 
                 // PHASE 2: discovery
@@ -409,11 +415,11 @@ class BtManager(private val ctx: Context) {
                     .filter { it.address !in tried && it.device.type != BluetoothDevice.DEVICE_TYPE_LE }
                     .filter { it.host || it.rssi == Int.MIN_VALUE || it.rssi > -90 }
                     .sortedWith(compareByDescending<Peer> { it.host }.thenByDescending { it.rssi })
-                    .take(8)
+                    .take(4)
                 if (cands.isEmpty()) log("no probe candidates")
                 for (p in cands) {
                     if (!isActive) return@launch
-                    if (probe(p, if (p.host) 3 else 2, 6_000)) return@launch
+                    if (probe(p, 1, 4_500)) return@launch
                 }
                 trySend(ScanEvent.Phase(ScanPhase.IDLE))
                 trySend(ScanEvent.Done)
