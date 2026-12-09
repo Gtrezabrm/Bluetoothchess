@@ -3,7 +3,6 @@ package app.btchess.bt
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
-import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader
 import java.util.UUID
@@ -56,16 +55,25 @@ class BtLink(private val socket: BluetoothSocket) {
         closedCallback = onClosed
         Thread({
             try {
-                val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
+                val reader = InputStreamReader(socket.inputStream, Charsets.UTF_8)
+                val frame = StringBuilder()
                 while (!terminated.get()) {
-                    val line = reader.readLine() ?: break
-                    if (line.length > MAX_PROTOCOL_LINE_LENGTH) {
-                        throw IOException("Protocol line exceeds $MAX_PROTOCOL_LINE_LENGTH characters")
-                    }
-                    try {
-                        onLine(line)
-                    } catch (_: RuntimeException) {
-                        // A malformed/unexpected application message must not kill the reader.
+                    val next = reader.read()
+                    if (next == -1) break
+                    val char = next.toChar()
+                    if (char == '\\n') {
+                        val line = frame.toString().removeSuffix("\\r")
+                        frame.setLength(0)
+                        try {
+                            onLine(line)
+                        } catch (_: RuntimeException) {
+                            // A malformed/unexpected application message must not kill the reader.
+                        }
+                    } else {
+                        if (frame.length >= MAX_PROTOCOL_LINE_LENGTH) {
+                            throw IOException("Protocol line exceeds $MAX_PROTOCOL_LINE_LENGTH characters")
+                        }
+                        frame.append(char)
                     }
                 }
                 terminate(notify = true)
