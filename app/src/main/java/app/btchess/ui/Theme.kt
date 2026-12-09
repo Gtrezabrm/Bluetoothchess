@@ -11,8 +11,8 @@ import androidx.compose.ui.unit.dp
 
 val Navy = Color(0xFF0D1321)
 val NavyDeep = Color(0xFF0A0F1B)
-val Panel = Color(0xFF151D30)
-val PanelHi = Color(0xFF1F2A45)
+val Panel = Color(0xFF172036)
+val PanelHi = Color(0xFF222F4E)
 val Gold = Color(0xFFF0B968)
 val Teal = Color(0xFF55D6C2)
 val Ink = Color(0xFFE8ECF4)
@@ -44,9 +44,11 @@ fun BtChessTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = Scheme,
         shapes = Shapes(
-            small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(18.dp),
-            large = RoundedCornerShape(26.dp),
+            extraSmall = RoundedCornerShape(14.dp),
+            small = RoundedCornerShape(18.dp),
+            medium = RoundedCornerShape(24.dp),
+            large = RoundedCornerShape(32.dp),
+            extraLarge = RoundedCornerShape(40.dp),
         ),
         content = {
             Surface(

@@ -221,7 +221,7 @@ fun HomeScreen(
                 onValueChange = onName,
                 label = { Text(stringResource(R.string.your_name)) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Muted),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -231,7 +231,7 @@ fun HomeScreen(
             Button(
                 onClick = onCreate,
                 enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(26.dp),
                 interactionSource = createSrc,
                 modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(createSrc),
             ) { Text(stringResource(R.string.create_game), fontWeight = FontWeight.SemiBold) }
@@ -239,7 +239,7 @@ fun HomeScreen(
             FilledTonalButton(
                 onClick = onJoin,
                 enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(26.dp),
                 interactionSource = joinSrc,
                 modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(joinSrc),
             ) { Text(stringResource(R.string.join_game), fontWeight = FontWeight.SemiBold) }
@@ -304,11 +304,11 @@ fun HostWaitScreen(hostStatus: String, onVisible: () -> Unit, onCancel: () -> Un
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            FilledTonalButton(onClick = onVisible, shape = RoundedCornerShape(16.dp)) {
+            FilledTonalButton(onClick = onVisible, shape = RoundedCornerShape(22.dp)) {
                 Text(stringResource(R.string.make_visible))
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(16.dp)) {
+            OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(22.dp)) {
                 Text(stringResource(R.string.cancel))
             }
         }
@@ -393,7 +393,7 @@ fun JoinScreen(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(list, key = { it.address }) { p ->
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(26.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .animateItem()
@@ -565,7 +565,7 @@ private fun PlayerCard(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "pulse",
     )
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -706,13 +706,13 @@ fun GameScreen(
             if (!over) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = { confirmResign = true }, shape = RoundedCornerShape(16.dp),
+                        onClick = { confirmResign = true }, shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.resign)) }
                     if (!g.local) {
                         FilledTonalButton(
                             onClick = vm::offerDraw, enabled = !g.drawPending,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.weight(1f).height(50.dp),
                         ) { Text(stringResource(R.string.offer_draw)) }
                     }
@@ -720,13 +720,13 @@ fun GameScreen(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = onHome, shape = RoundedCornerShape(16.dp),
+                        onClick = onHome, shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.back_home)) }
                     if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(
                             onClick = vm::rematch, enabled = !g.rematchMine,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.weight(1f).height(50.dp),
                         ) {
                             Text(
