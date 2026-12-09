@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStoreFile = providers.gradleProperty("BTCHESS_STORE_FILE").orNull
+    ?: System.getenv("BTCHESS_STORE_FILE")
+val releaseStorePassword = providers.gradleProperty("BTCHESS_STORE_PASSWORD").orNull
+    ?: System.getenv("BTCHESS_STORE_PASSWORD")
+val releaseKeyAlias = providers.gradleProperty("BTCHESS_KEY_ALIAS").orNull
+    ?: System.getenv("BTCHESS_KEY_ALIAS")
+val releaseKeyPassword = providers.gradleProperty("BTCHESS_KEY_PASSWORD").orNull
+    ?: System.getenv("BTCHESS_KEY_PASSWORD")
+
 android {
     namespace = "app.btchess"
     compileSdk = 35
@@ -19,22 +28,27 @@ android {
         resourceConfigurations += listOf("en", "fa")
     }
 
-    // One fixed key for debug AND release builds, so every build updates the installed app.
+    // Never commit signing material. Debug builds use Android's generated debug key.
+    // Release signing is enabled only when all four values are supplied securely.
     signingConfigs {
-        create("shared") {
-            storeFile = file("btchess.jks")
-            storePassword = "btchess123"
-            keyAlias = "btchess"
-            keyPassword = "btchess123"
+        if (listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+                .all { !it.isNullOrBlank() }
+        ) {
+            create("release") {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
