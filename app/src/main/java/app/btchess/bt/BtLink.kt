@@ -27,11 +27,11 @@ data class Peer(
 )
 
 /**
- * Connected RFCOMM socket using a UTF-8 line protocol ("CMD|arg\\n").
+ * Connected RFCOMM socket using a UTF-8 line protocol ("CMD|arg\n").
  *
- * A single writer preserves message order. Unlike the previous implementation, write failures
- * are terminal and reported through onClosed instead of being silently swallowed. Local close()
- * remains silent so intentional navigation does not look like a remote disconnect.
+ * A single writer preserves message order. Write failures are terminal and reported through
+ * onClosed instead of being silently swallowed. Local close() remains silent so intentional
+ * navigation does not look like a remote disconnect.
  */
 class BtLink(private val socket: BluetoothSocket) {
     private val writer = Executors.newSingleThreadExecutor { runnable ->
@@ -61,8 +61,8 @@ class BtLink(private val socket: BluetoothSocket) {
                     val next = reader.read()
                     if (next == -1) break
                     val char = next.toChar()
-                    if (char == '\\n') {
-                        val line = frame.toString().removeSuffix("\\r")
+                    if (char == '\n') {
+                        val line = frame.toString().removeSuffix("\r")
                         frame.setLength(0)
                         try {
                             onLine(line)
@@ -89,14 +89,14 @@ class BtLink(private val socket: BluetoothSocket) {
     fun send(line: String): Boolean {
         if (terminated.get() || line.isEmpty() ||
             line.length > MAX_PROTOCOL_LINE_LENGTH ||
-            line.contains('\\n') || line.contains('\\r')
+            line.contains('\n') || line.contains('\r')
         ) return false
 
         return try {
             writer.execute {
                 if (terminated.get()) return@execute
                 try {
-                    socket.outputStream.write((line + "\\n").toByteArray(Charsets.UTF_8))
+                    socket.outputStream.write((line + "\n").toByteArray(Charsets.UTF_8))
                     socket.outputStream.flush()
                 } catch (_: IOException) {
                     terminate(notify = true)
