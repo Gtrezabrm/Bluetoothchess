@@ -57,6 +57,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var scanJob: Job? = null
     private var beat: Job? = null
+    @Volatile private var lastInboundAt = 0L
     private var opponentName = ""
     private var keys = mutableListOf<String>()
 
@@ -208,11 +209,23 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         link = l
         opponentName = l.remoteName
         beat?.cancel()
+        lastInboundAt = System.currentTimeMillis()
         beat = viewModelScope.launch {
-            while (true) {
+            while (link === l) {
                 delay(5_000)
                 if (link !== l) break
-                send("PING")
+                // Any inbound protocol frame proves the socket is still alive. This also remains
+                // compatible with older app versions that send PING but do not answer it.
+                if (System.currentTimeMillis() - lastInboundAt > 20_000L) {
+                    l.close()
+                    onClosed(l)
+                    break
+                }
+                if (!l.send("PING")) {
+                    l.close()
+                    onClosed(l)
+                    break
+                }
             }
         }
         l.start(
@@ -259,9 +272,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onLine(line: String) {
+        lastInboundAt = System.currentTimeMillis()
         val parts = line.split("|", limit = 2)
         val arg = parts.getOrNull(1).orEmpty()
         when (parts[0]) {
+            "PING" -> send("PONG")
+            "PONG" -> Unit
             "HI" -> {
                 if (arg.isNotBlank()) opponentName = arg.take(24)
                 _game.update { it?.copy(opponent = opponentName) }
