@@ -13,7 +13,7 @@ A modern rebuild of the old "Bluetooth Chess" idea: enter a name, then **Create 
 
 ## Build
 Push to GitHub: the **Build APK** workflow runs the engine tests and uploads the debug APK as an artifact.
-Locally: open in Android Studio (Koala+) or run `gradle assembleDebug` (Gradle 8.9, JDK 17).
+Locally: open in Android Studio (Koala+) or run `gradle assembleDebug` (Gradle 8.9, JDK 17). Debug builds use the standard local Android debug key.\n\nRelease signing is intentionally not configured with credentials in source control. To sign a release, provide `BTCHESS_STORE_FILE`, `BTCHESS_STORE_PASSWORD`, `BTCHESS_KEY_ALIAS`, and `BTCHESS_KEY_PASSWORD` as Gradle properties or environment variables. Without these values, `assembleRelease` produces an unsigned APK suitable for build verification only.
 
 ## Using it
 1. Both phones: install, allow the Bluetooth permissions, turn Bluetooth on.
@@ -22,7 +22,7 @@ Locally: open in Android Studio (Koala+) or run `gradle assembleDebug` (Gradle 8
 4. The host's color is random. Back on the home screen after the game, or tap **Rematch**.
 
 ## Protocol (one line per message)
-`HI|name`, `START|1/0`, `MV|e2e4q`, `RES`, `DRW`, `DOK`, `DNO`, `RMT`.
+`HI|name`, `START|1/0`, `MV|e2e4q`, `PING`, `PONG`, `RES`, `DRW`, `DOK`, `DNO`, `RMT`.
 
 ## Layout
 - `engine/Board.java` – rules engine (plain Java)
