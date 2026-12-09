@@ -2,27 +2,37 @@ package app.btchess
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import android.media.SoundPool
 
 enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL }
 
-/** Game audio: its own SoundPool on the GAME stream, completely separate from notifications. */
+/**
+ * Short game cues backed by SoundPool.
+ *
+ * Loads are asynchronous, so early cues are queued briefly instead of being silently dropped.
+ * Access to the pending queue and loaded IDs is synchronized because SoundPool callbacks are
+ * delivered on a different thread from game/UI events.
+ */
 class GameSounds(context: Context) {
+    private val lock = Any()
     private val ids = HashMap<Cue, Int>()
     private val ready = HashSet<Int>()
+    private val failed = HashSet<Int>()
+    private val pending = ArrayDeque<Pair<Cue, Float>>()
 
     @Volatile
     private var released = false
+
     var volume = 0.9f
 
     private val pool = SoundPool.Builder()
-        .setMaxStreams(4)
+        .setMaxStreams(6)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -31,27 +41,70 @@ class GameSounds(context: Context) {
         ).build()
 
     init {
-        pool.setOnLoadCompleteListener { _, id, status ->
-            if (status == 0) synchronized(ready) { ready += id }
+        pool.setOnLoadCompleteListener { soundPool, sampleId, status ->
+            synchronized(lock) {
+                if (released) return@setOnLoadCompleteListener
+                if (status == 0) {
+                    ready += sampleId
+                    val cue = ids.entries.firstOrNull { it.value == sampleId }?.key
+                    if (cue != null) {
+                        val queued = pending.filter { it.first == cue }
+                        pending.removeAll { it.first == cue }
+                        queued.forEach { (_, requestedVolume) ->
+                            soundPool.play(sampleId, requestedVolume, requestedVolume, 1, 0, 1f)
+                        }
+                    }
+                } else {
+                    failed += sampleId
+                    val cue = ids.entries.firstOrNull { it.value == sampleId }?.key
+                    if (cue != null) pending.removeAll { it.first == cue }
+                }
+            }
         }
+
         val app = context.applicationContext
         mapOf(
-            Cue.MOVE to R.raw.move, Cue.CAPTURE to R.raw.capture, Cue.CHECK to R.raw.check,
-            Cue.CASTLE to R.raw.castle, Cue.TURN to R.raw.turn, Cue.WIN to R.raw.win,
-            Cue.LOSE to R.raw.lose, Cue.ILLEGAL to R.raw.illegal,
+            Cue.MOVE to R.raw.move,
+            Cue.CAPTURE to R.raw.capture,
+            Cue.CHECK to R.raw.check,
+            Cue.CASTLE to R.raw.castle,
+            Cue.TURN to R.raw.turn,
+            Cue.WIN to R.raw.win,
+            Cue.LOSE to R.raw.lose,
+            Cue.ILLEGAL to R.raw.illegal,
         ).forEach { (cue, res) -> ids[cue] = pool.load(app, res, 1) }
     }
 
-    fun play(cue: Cue, vol: Float = volume): Boolean {
-        if (released) return false
-        val id = ids[cue] ?: return false
-        if (synchronized(ready) { id !in ready }) return false // still loading
-        return pool.play(id, vol, vol, 1, 0, 1f) != 0
+    fun play(cue: Cue, vol: Float = volume): Boolean = synchronized(lock) {
+        if (released) return@synchronized false
+        val id = ids[cue] ?: return@synchronized false
+        val safeVolume = vol.coerceIn(0f, 1f)
+        if (id in failed) return@synchronized false
+        if (id in ready) {
+            return@synchronized pool.play(id, safeVolume, safeVolume, 1, 0, 1f) != 0
+        }
+
+        // Bound the queue so a slow/failed device cannot accumulate stale sounds indefinitely.
+        if (pending.size >= MAX_PENDING_CUES) pending.removeFirst()
+        pending.addLast(cue to safeVolume)
+        true
     }
 
     fun release() {
-        released = true
-        pool.release()
+        synchronized(lock) {
+            if (released) return
+            released = true
+            pending.clear()
+            ready.clear()
+            failed.clear()
+            ids.clear()
+            pool.setOnLoadCompleteListener(null)
+            pool.release()
+        }
+    }
+
+    private companion object {
+        const val MAX_PENDING_CUES = 8
     }
 }
 
@@ -122,6 +175,7 @@ class GameHaptics(context: Context) {
                 )
             }
         } catch (_: Exception) {
+            // Haptics are optional and must never interrupt a chess move.
         }
     }
 }
