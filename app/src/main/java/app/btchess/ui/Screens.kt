@@ -515,16 +515,21 @@ private fun pieceValue(t: Int) = when (t) {
 }
 
 @Composable
-private fun ToggleChip(symbol: String, on: Boolean, onClick: () -> Unit) {
-    Box(
+private fun ToggleChip(symbol: String, label: String, on: Boolean, onClick: () -> Unit) {
+    Row(
         Modifier
-            .size(40.dp)
-            .clip(CircleShape)
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(if (on) PanelHi else Panel)
-            .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(symbol, fontSize = 18.sp, color = if (on) Ink else Muted) }
+            .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(symbol, fontSize = 16.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 13.sp, color = if (on) Ink else Muted, fontWeight = FontWeight.Medium)
+    }
 }
 
 @Composable
@@ -686,9 +691,9 @@ fun GameScreen(
         ) {
             if (!g.local) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    ToggleChip(if (sound) "\uD83D\uDD0A" else "\uD83D\uDD07", sound, vm::toggleSound)
+                    ToggleChip(if (sound) "\uD83D\uDD0A" else "\uD83D\uDD07", stringResource(R.string.sound), sound, vm::toggleSound)
                     Spacer(Modifier.width(8.dp))
-                    ToggleChip(if (vibrate) "\uD83D\uDCF3" else "\uD83D\uDCF4", vibrate, vm::toggleVibrate)
+                    ToggleChip(if (vibrate) "\uD83D\uDCF3" else "\uD83D\uDCF4", stringResource(R.string.vibration), vibrate, vm::toggleVibrate)
                 }
             }
             PlayerCard(

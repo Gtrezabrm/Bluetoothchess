@@ -83,4 +83,7 @@
     <string name="rematch_accept">Accept rematch</string>
     <string name="back_home">Home</string>
     <string name="view_board">View board</string>
+    <string name="sound">Sound</string>
+    <string name="vibration">Vibration</string>
+    <string name="volume_muted">Media volume is zero. Raise it with the volume keys to hear game sounds.</string>
 </resources>

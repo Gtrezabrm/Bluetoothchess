@@ -72,10 +72,17 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val on = !_ui.value.sound
         _ui.update { it.copy(sound = on) }
         prefs.edit().putBoolean("sound", on).apply()
-        if (on) feedback.play(Cue.MOVE, true, false) // audible confirmation
+        if (on) {
+            feedback.play(Cue.MOVE, true, false) // audible confirmation
+            val am = getApplication<Application>().getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) {
+                _ui.update { it.copy(notice = R.string.volume_muted) }
+            }
+        }
     }
 
     fun toggleVibrate() {
+        // (own preference, independent from sound)
         val on = !_ui.value.vibrate
         _ui.update { it.copy(vibrate = on) }
         prefs.edit().putBoolean("vibrate", on).apply()

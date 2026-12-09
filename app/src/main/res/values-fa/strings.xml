@@ -83,4 +83,7 @@
     <string name="rematch_accept">پذیرش بازی مجدد</string>
     <string name="back_home">خانه</string>
     <string name="view_board">مشاهده‌ی صفحه</string>
+    <string name="sound">صدا</string>
+    <string name="vibration">لرزش</string>
+    <string name="volume_muted">صدای مدیای گوشی صفر است. با کلیدهای صدا آن را بالا ببرید تا صدای بازی را بشنوید.</string>
 </resources>

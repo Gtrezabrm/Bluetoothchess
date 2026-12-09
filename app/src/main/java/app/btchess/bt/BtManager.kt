@@ -368,12 +368,16 @@ class BtManager(private val ctx: Context) {
                 // PHASE 1: last opponent and paired phones, no discovery needed
                 trySend(ScanEvent.Phase(ScanPhase.BONDED))
                 val last = namePrefs.getString("last_peer", null)
-                val bonded = a.bondedDevices.orEmpty().filter { phoneish(it) }
-                    .sortedByDescending { it.address == last }.take(3)
-                bonded.forEach { upsert(it, null, Short.MIN_VALUE.toInt(), "BOND ") }
-                for (d in bonded) {
-                    val p = snapshot().first { it.address == d.address }
-                    if (probe(p, 1, 4_500)) return@launch
+                val allBonded = a.bondedDevices.orEmpty().sortedByDescending { it.address == last }
+                allBonded.forEach { upsert(it, null, Short.MIN_VALUE.toInt(), "BOND ") } // list them at once
+                val bonded = allBonded.filter { phoneish(it) }.take(8)
+                // the host may not be listening yet: go around the paired phones three times
+                for (round in 1..3) {
+                    for (d in bonded) {
+                        val p = snapshot().first { it.address == d.address }
+                        if (probe(p, 1, 5_000)) return@launch
+                    }
+                    if (round < 3) delay(2_000)
                 }
 
                 // PHASE 2: discovery

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Mo
         modifier = modifier,
         style = LocalTextStyle.current.copy(
             fontSize = sizeSp.sp,
+            fontFamily = FontFamily.Default,
             color = if (white) Color(0xFFFDFDFD) else Color(0xFF14161C),
             shadow = Shadow(
                 color = if (white) Color(0xE6000000) else Color(0xB3FFFFFF),
