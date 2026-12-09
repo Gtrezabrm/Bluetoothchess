@@ -258,6 +258,9 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onClosed(l: BtLink) {
         if (l !== link) return
+        link = null
+        beat?.cancel()
+        beat = null
         val g = _game.value
         if (g == null) {
             _ui.update { it.copy(connecting = false, screen = Screen.HOME, notice = R.string.connect_failed) }
