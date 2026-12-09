@@ -17,6 +17,14 @@
     <string name="scanning">Searching for nearby phones…</string>
     <string name="rescan">Search again</string>
     <string name="paired">Paired</string>
+    <string name="pair_phone">Pair a phone</string>
+    <string name="report">Scan report</string>
+    <string name="share">Share</string>
+    <string name="close">Close</string>
+    <string name="host_badge">Game</string>
+    <string name="phase_bonded">Checking paired phones…</string>
+    <string name="make_visible">Make visible</string>
+    <string name="not_visible">Your phone is not visible to others. Tap “Make visible”.</string>
     <string name="probing">Checking %1$s…</string>
     <string name="show_all">All devices</string>
     <string name="only_games">Games only</string>

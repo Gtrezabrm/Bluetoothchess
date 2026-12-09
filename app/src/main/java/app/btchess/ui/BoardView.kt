@@ -1,5 +1,15 @@
 package app.btchess.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +26,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,24 +36,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import app.btchess.GameUi
 import app.btchess.engine.Board
 import kotlin.math.abs
 
 /** Filled chess glyph for a piece type 1..6; U+FE0E forces text (not emoji) rendering. */
 fun glyph(type: Int): String = when (type) {
-    Board.P -> "♟"
-    Board.N -> "♞"
-    Board.B -> "♝"
-    Board.R -> "♜"
-    Board.Q -> "♛"
-    else -> "♚"
-} + "︎"
+    Board.P -> "\u265F"
+    Board.N -> "\u265E"
+    Board.B -> "\u265D"
+    Board.R -> "\u265C"
+    Board.Q -> "\u265B"
+    else -> "\u265A"
+} + "\uFE0E"
 
 @Composable
 fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Modifier) {
@@ -60,6 +76,22 @@ fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Mo
 }
 
 @Composable
+private fun CheckGlow(cell: Dp) {
+    val a by rememberInfiniteTransition(label = "check").animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+        label = "glow",
+    )
+    Box(
+        Modifier
+            .size(cell)
+            .graphicsLayer { alpha = a }
+            .background(Brush.radialGradient(listOf(Danger.copy(alpha = 0.95f), Color.Transparent))),
+    )
+}
+
+@Composable
 fun BoardView(
     g: GameUi,
     flipped: Boolean,
@@ -75,6 +107,7 @@ fun BoardView(
                 .border(2.dp, Color(0xFF2B3757), RoundedCornerShape(16.dp)),
         ) {
             val cell = maxWidth / 8
+            val cellPx = with(LocalDensity.current) { cell.toPx() }
             val fontSp = with(LocalDensity.current) { (cell * 0.78f).toSp().value }
             val labelSp = with(LocalDensity.current) { (cell * 0.2f).toSp() }
             val b = g.board
@@ -82,9 +115,25 @@ fun BoardView(
             val lastFrom = if (g.lastMove >= 0) Board.fromSq(g.lastMove) else -1
             val lastTo = if (g.lastMove >= 0) Board.toSq(g.lastMove) else -1
 
+            fun colOf(s: Int) = if (flipped) 7 - (s and 7) else (s and 7)
+            fun rowOf(s: Int) = if (flipped) (s shr 3) else 7 - (s shr 3)
+
+            // the moved piece slides from its old square to the new one
+            val slide = remember { Animatable(0f) }
+            LaunchedEffect(g.sans.size, g.lastMove) {
+                if (g.lastMove >= 0) {
+                    slide.snapTo(1f)
+                    slide.animateTo(0f, tween(230, easing = FastOutSlowInEasing))
+                } else {
+                    slide.snapTo(0f)
+                }
+            }
+            val slideDx = if (lastFrom >= 0) (colOf(lastFrom) - colOf(lastTo)) * cellPx else 0f
+            val slideDy = if (lastFrom >= 0) (rowOf(lastFrom) - rowOf(lastTo)) * cellPx else 0f
+
             Column {
                 for (row in 0..7) {
-                    Row {
+                    Row(Modifier.zIndex(if (lastTo >= 0 && rowOf(lastTo) == row) 1f else 0f)) {
                         for (col in 0..7) {
                             val file = if (flipped) 7 - col else col
                             val rank = if (flipped) row else 7 - row
@@ -95,6 +144,7 @@ fun BoardView(
                             val p = b.sq[s]
                             Box(
                                 Modifier
+                                    .zIndex(if (s == lastTo) 1f else 0f)
                                     .size(cell)
                                     .background(base)
                                     .clickable { onSquare(s) },
@@ -106,29 +156,52 @@ fun BoardView(
                                 if (s == g.selected) {
                                     Box(Modifier.size(cell).background(Gold.copy(alpha = 0.6f)))
                                 }
-                                if (s == checkSq) {
-                                    Box(
-                                        Modifier.size(cell).background(
-                                            Brush.radialGradient(
-                                                listOf(Danger.copy(alpha = 0.9f), Color.Transparent),
-                                            ),
-                                        ),
+                                if (s == checkSq) CheckGlow(cell)
+                                if (p != 0) {
+                                    val lift by animateFloatAsState(
+                                        if (s == g.selected) 1.14f else 1f,
+                                        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                                        label = "lift",
+                                    )
+                                    val sliding = s == lastTo
+                                    PieceGlyph(
+                                        abs(p), p > 0, fontSp,
+                                        Modifier.graphicsLayer {
+                                            scaleX = lift
+                                            scaleY = lift
+                                            if (sliding) {
+                                                translationX = slideDx * slide.value
+                                                translationY = slideDy * slide.value
+                                            }
+                                        },
                                     )
                                 }
-                                if (p != 0) {
-                                    PieceGlyph(abs(p), p > 0, fontSp)
-                                }
-                                if (s in g.targets) {
+                                val pop by animateFloatAsState(
+                                    if (s in g.targets) 1f else 0f,
+                                    tween(150),
+                                    label = "pop",
+                                )
+                                if (pop > 0.01f) {
                                     if (p != 0) {
                                         Box(
                                             Modifier
                                                 .size(cell * 0.92f)
+                                                .graphicsLayer {
+                                                    scaleX = pop
+                                                    scaleY = pop
+                                                    alpha = pop
+                                                }
                                                 .border(3.dp, Gold.copy(alpha = 0.85f), CircleShape),
                                         )
                                     } else {
                                         Box(
                                             Modifier
                                                 .size(cell * 0.3f)
+                                                .graphicsLayer {
+                                                    scaleX = pop
+                                                    scaleY = pop
+                                                    alpha = pop
+                                                }
                                                 .background(Gold.copy(alpha = 0.85f), CircleShape),
                                         )
                                     }

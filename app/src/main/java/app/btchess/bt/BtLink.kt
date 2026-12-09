@@ -18,6 +18,8 @@ data class Peer(
     val paired: Boolean,
     val device: BluetoothDevice,
     val host: Boolean = false,
+    val rssi: Int = Int.MIN_VALUE,
+    val probe: String = "",
 )
 
 /**

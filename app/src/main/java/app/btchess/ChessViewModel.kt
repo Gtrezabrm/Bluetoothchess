@@ -10,6 +10,7 @@ import app.btchess.bt.BtLink
 import app.btchess.bt.BtManager
 import app.btchess.bt.Peer
 import app.btchess.bt.ScanEvent
+import app.btchess.bt.ScanPhase
 import app.btchess.engine.Board
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -85,8 +86,22 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun startHosting() {
         leaveLink()
         isHost = true
-        bt.advertise(_ui.value.name)
-        _ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null) }
+        val rename = bt.advertise(_ui.value.name)
+        val listening = bt.listen()
+        _ui.update {
+            it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = "$rename listening=$listening")
+        }
+        if (!listening) {
+            goHome()
+            notify(R.string.host_failed)
+            return
+        }
+        viewModelScope.launch { // live status line on the waiting screen
+            while (isHost && _ui.value.screen == Screen.HOST_WAIT) {
+                _ui.update { it.copy(hostStatus = bt.hostStatus()) }
+                delay(1_000)
+            }
+        }
         job = viewModelScope.launch {
             val l = bt.accept()
             if (l != null) {
@@ -99,38 +114,49 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun onDiscoverableResult(granted: Boolean) {
+        if (!granted) notify(R.string.not_visible)
+    }
+
     fun goJoin() {
         leaveLink()
         isHost = false
         _ui.update {
             it.copy(
-                screen = Screen.JOIN, devices = bt.bonded(), probingName = "",
-                scanning = true, probing = false, showAll = false, notice = null,
+                screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = "",
+                phase = ScanPhase.BONDED, probingName = "", connecting = false, notice = null,
             )
         }
         scanJob = viewModelScope.launch {
             bt.scan().collect { ev ->
                 when (ev) {
-                    is ScanEvent.Found -> _ui.update { s ->
-                        val i = s.devices.indexOfFirst { it.address == ev.peer.address }
+                    is ScanEvent.Seen -> _ui.update { s ->
+                        val old = s.devices.firstOrNull { it.address == ev.peer.address }
                         s.copy(
-                            devices = if (i < 0) s.devices + ev.peer
-                            else s.devices.toMutableList().also { it[i] = ev.peer },
+                            devices = s.devices.filter { it.address != ev.peer.address } +
+                                ev.peer.copy(probe = old?.probe.orEmpty()),
                         )
                     }
-                    ScanEvent.DiscoveryDone -> _ui.update { it.copy(scanning = false) }
-                    is ScanEvent.Probe -> _ui.update { it.copy(probing = true, probingName = ev.peer.name) }
+                    is ScanEvent.Log -> _ui.update { it.copy(diag = (it.diag + ev.line).takeLast(300)) }
+                    is ScanEvent.Phase -> _ui.update {
+                        it.copy(phase = ev.phase, scanNote = ev.note.ifEmpty { it.scanNote })
+                    }
+                    is ScanEvent.Probe -> _ui.update {
+                        it.copy(probingName = ev.peer.name, phase = ScanPhase.PROBE).markProbe(ev.peer.address, "…")
+                    }
+                    is ScanEvent.ProbeResult -> _ui.update { it.markProbe(ev.address, ev.result) }
                     is ScanEvent.Joined -> {
-                        _ui.update { it.copy(probing = false, connecting = true) }
+                        _ui.update { it.copy(phase = ScanPhase.IDLE, connecting = true) }
                         attach(ev.link)
                     }
-                    ScanEvent.Done -> _ui.update { it.copy(probing = false) }
+                    ScanEvent.Done -> _ui.update { it.copy(phase = ScanPhase.IDLE) }
                 }
             }
         }
     }
 
-    fun toggleShowAll() = _ui.update { it.copy(showAll = !it.showAll) }
+    private fun UiState.markProbe(addr: String, r: String) =
+        copy(devices = devices.map { if (it.address == addr) it.copy(probe = r) else it })
 
     fun rescan() = goJoin()
 
@@ -138,7 +164,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
         scanJob = null
         bt.stopDiscovery()
-        _ui.update { it.copy(connecting = true, scanning = false, probing = false) }
+        _ui.update { it.copy(connecting = true, phase = ScanPhase.IDLE) }
         job = viewModelScope.launch {
             val l = bt.connect(p)
             if (l == null) {
@@ -158,7 +184,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun goHome() {
         leaveLink()
         _game.value = null
-        _ui.update { it.copy(screen = Screen.HOME, connecting = false, scanning = false) }
+        _ui.update { it.copy(screen = Screen.HOME, connecting = false, phase = ScanPhase.IDLE) }
     }
 
     private fun leaveLink() {
@@ -268,7 +294,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             board = b, myWhite = myWhite, local = local,
             opponent = opponentName, legal = b.legal().toList(),
         )
-        _ui.update { it.copy(screen = Screen.GAME, connecting = false, scanning = false) }
+        _ui.update { it.copy(screen = Screen.GAME, connecting = false, phase = ScanPhase.IDLE) }
     }
 
     fun onSquare(s: Int) {
@@ -335,16 +361,44 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             sans = g.sans + san, legal = nb.legal().toList(), over = end,
             pendingPromo = null, drawOffered = false, drawPending = false,
         )
-        if (!remote) {
-            send("MV|" + Board.uci(m))
-        } else if (end == null && !g.local) {
-            // the opponent just moved: it is my turn now
-            val s = _ui.value
-            feedback.yourTurn(s.sound, s.vibrate)
+        if (!remote) send("MV|" + Board.uci(m))
+        val cue = when {
+            san.endsWith("+") || san.endsWith("#") -> Cue.CHECK
+            san.startsWith("O-O") -> Cue.CASTLE
+            san.contains('x') -> Cue.CAPTURE
+            else -> Cue.MOVE
+        }
+        cueNow(cue)
+        if (end != null) {
+            cueAfter(380, endCue(g, end))
+        } else if (remote && !g.local) {
+            cueAfter(260, Cue.TURN) // the opponent just moved: it is my turn now
         }
     }
 
+    private fun cueNow(cue: Cue?) {
+        if (cue == null) return
+        val s = _ui.value
+        feedback.play(cue, s.sound, s.vibrate)
+    }
+
+    private fun cueAfter(ms: Long, cue: Cue?) {
+        if (cue == null) return
+        viewModelScope.launch {
+            delay(ms)
+            cueNow(cue)
+        }
+    }
+
+    private fun endCue(g: GameUi, end: GameEnd): Cue? = when {
+        end.kind == EndKind.DISCONNECT || end.whiteWins == null -> null
+        g.local -> Cue.WIN
+        end.whiteWins == g.myWhite -> Cue.WIN
+        else -> Cue.LOSE
+    }
+
     private fun finish(g: GameUi, end: GameEnd) {
+        cueAfter(200, endCue(g, end))
         _game.value = g.copy(over = end, selected = -1, targets = emptySet(), pendingPromo = null, drawOffered = false)
     }
 
@@ -397,5 +451,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         leaveLink()
+        feedback.release()
     }
 }

@@ -1,6 +1,18 @@
 package app.btchess.ui
 
 import androidx.compose.animation.core.LinearEasing
+import app.btchess.bt.ScanPhase
+import android.content.Intent
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -81,6 +93,20 @@ import kotlin.math.abs
 // ---------------------------------------------------------------- shared bits
 
 @Composable
+fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.96f else 1f,
+        spring(stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
 fun CheckerBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(Navy, NavyDeep)))
@@ -97,9 +123,19 @@ fun CheckerBackdrop() {
 
 @Composable
 fun Logo(size: Int = 104) {
+    val breathe by rememberInfiniteTransition(label = "logo").animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathe",
+    )
     Box(
         Modifier
             .size(size.dp)
+            .graphicsLayer {
+                scaleX = breathe
+                scaleY = breathe
+            }
             .background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.35f), Color.Transparent)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -154,7 +190,6 @@ fun HomeScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop()
-        LanguageSwitch(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp))
         Column(
             Modifier
                 .fillMaxSize()
@@ -191,29 +226,35 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
+            val createSrc = remember { MutableInteractionSource() }
+            val joinSrc = remember { MutableInteractionSource() }
             Button(
                 onClick = onCreate,
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                interactionSource = createSrc,
+                modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(createSrc),
             ) { Text(stringResource(R.string.create_game), fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
                 onClick = onJoin,
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                interactionSource = joinSrc,
+                modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(joinSrc),
             ) { Text(stringResource(R.string.join_game), fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onLocal) { Text(stringResource(R.string.local_play)) }
         }
+        // drawn last = on top, so it receives the taps
+        LanguageSwitch(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp))
     }
 }
 
 // ---------------------------------------------------------------- host waiting
 
 @Composable
-fun HostWaitScreen(onCancel: () -> Unit) {
+fun HostWaitScreen(hostStatus: String, onVisible: () -> Unit, onCancel: () -> Unit) {
     val t by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -254,7 +295,19 @@ fun HostWaitScreen(onCancel: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                hostStatus,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            FilledTonalButton(onClick = onVisible, shape = RoundedCornerShape(16.dp)) {
+                Text(stringResource(R.string.make_visible))
+            }
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(16.dp)) {
                 Text(stringResource(R.string.cancel))
             }
@@ -267,27 +320,32 @@ fun HostWaitScreen(onCancel: () -> Unit) {
 @Composable
 fun JoinScreen(
     devices: List<Peer>,
-    hosts: List<Peer>,
-    showAll: Boolean,
-    probing: Boolean,
+    phase: ScanPhase,
+    scanNote: String,
     probingName: String,
-    onToggleAll: () -> Unit,
-    scanning: Boolean,
+    diag: List<String>,
     connecting: Boolean,
     onRescan: () -> Unit,
     onBack: () -> Unit,
     onPick: (Peer) -> Unit,
+    onPair: () -> Unit,
 ) {
+    var showDiag by remember { mutableStateOf(false) }
+    val busy = phase != ScanPhase.IDLE
+    val list = devices.sortedWith(
+        compareByDescending<Peer> { it.host }
+            .thenByDescending { it.probe == "OK" }
+            .thenByDescending { it.paired }
+            .thenByDescending { it.rssi },
+    )
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop()
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onToggleAll) {
-                    Text(stringResource(if (showAll) R.string.only_games else R.string.show_all))
-                }
-                TextButton(onClick = onRescan, enabled = !scanning && !probing && !connecting) {
+                TextButton(onClick = onPair) { Text(stringResource(R.string.pair_phone)) }
+                TextButton(onClick = onRescan, enabled = !busy && !connecting) {
                     Text(stringResource(R.string.rescan))
                 }
             }
@@ -295,6 +353,7 @@ fun JoinScreen(
                 stringResource(R.string.join_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                color = Ink,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -303,62 +362,96 @@ fun JoinScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
-            if (scanning || probing) {
+            if (busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (scanning) stringResource(R.string.scanning) else stringResource(R.string.probing, probingName),
+                    when (phase) {
+                        ScanPhase.BONDED -> stringResource(R.string.phase_bonded)
+                        ScanPhase.SEARCH -> stringResource(R.string.scanning)
+                        else -> stringResource(R.string.probing, probingName)
+                    },
                     color = Teal,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
+            if (scanNote.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(scanNote, color = Danger, style = MaterialTheme.typography.bodySmall)
+            }
             Spacer(Modifier.height(8.dp))
-            val list = if (showAll) devices else hosts
-            if (list.isEmpty() && !scanning && !probing) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(if (showAll) R.string.no_devices else R.string.no_host),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(list.sortedByDescending { it.paired }, key = { it.address }) { p ->
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxWidth().clickable(enabled = !connecting) { onPick(p) },
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+            Box(Modifier.weight(1f)) {
+                if (list.isEmpty() && !busy) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.no_devices),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(list, key = { it.address }) { p ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !connecting) { onPick(p) },
                             ) {
-                                Box(
-                                    Modifier.size(40.dp).clip(CircleShape).background(PanelHi),
-                                    contentAlignment = Alignment.Center,
-                                ) { Text("♟︎", color = Gold, fontSize = 22.sp) }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(p.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(
-                                        p.address,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                                if (p.paired) {
-                                    Text(
-                                        stringResource(R.string.paired),
-                                        color = Teal,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
+                                Row(
+                                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(if (p.host) Gold.copy(alpha = 0.25f) else PanelHi),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("\u265F\uFE0E", color = Gold, fontSize = 22.sp) }
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            p.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            buildString {
+                                                append(p.address)
+                                                if (p.rssi != Int.MIN_VALUE) append("  ${p.rssi} dBm")
+                                                if (p.probe.isNotEmpty()) append("  ${p.probe}")
+                                            },
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (p.host) {
+                                        Text(
+                                            stringResource(R.string.host_badge),
+                                            color = Gold,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    } else if (p.paired) {
+                                        Text(
+                                            stringResource(R.string.paired),
+                                            color = Teal,
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            TextButton(onClick = { showDiag = true }) { Text(stringResource(R.string.report)) }
         }
         if (connecting) {
             Box(
@@ -372,6 +465,32 @@ fun JoinScreen(
                 }
             }
         }
+    }
+    if (showDiag) {
+        val text = diag.joinToString("\n")
+        val ctx = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { showDiag = false },
+            title = { Text(stringResource(R.string.report)) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    SelectionContainer {
+                        Text(text, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ctx.startActivity(
+                        Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                            null,
+                        ),
+                    )
+                }) { Text(stringResource(R.string.share)) }
+            },
+            dismissButton = { TextButton(onClick = { showDiag = false }) { Text(stringResource(R.string.close)) } },
+        )
     }
 }
 
@@ -440,6 +559,12 @@ private fun PlayerCard(
     active: Boolean,
     check: Boolean,
 ) {
+    val pulse by rememberInfiniteTransition(label = "turn").animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "pulse",
+    )
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -450,7 +575,7 @@ private fun PlayerCard(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(BoardDark)
-                    .border(2.dp, if (active) Teal else Color.Transparent, CircleShape),
+                    .border(2.dp, if (active) Teal.copy(alpha = pulse) else Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 PieceGlyph(Board.K, white, 28f)

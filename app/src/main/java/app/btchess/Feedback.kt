@@ -2,22 +2,62 @@ package app.btchess
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
+import android.media.SoundPool
 
-/**
- * "Your turn" cue built from stock Android pieces: the phone's own notification sound
- * (so it is familiar and follows the notification volume / silent mode) and a predefined,
- * gentle double-click haptic sent with notification attributes so it is not treated as touch feedback.
- */
-class Feedback(ctx: Context) {
-    private val app = ctx.applicationContext
-    private var ringtone: Ringtone? = null // strong reference, otherwise it can be GC'd mid-play
+enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL }
+
+/** Game audio: its own SoundPool on the GAME stream, completely separate from notifications. */
+class GameSounds(context: Context) {
+    private val ids = HashMap<Cue, Int>()
+    private val ready = HashSet<Int>()
+
+    @Volatile
+    private var released = false
+    var volume = 0.9f
+
+    private val pool = SoundPool.Builder()
+        .setMaxStreams(4)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        ).build()
+
+    init {
+        pool.setOnLoadCompleteListener { _, id, status ->
+            if (status == 0) synchronized(ready) { ready += id }
+        }
+        val app = context.applicationContext
+        mapOf(
+            Cue.MOVE to R.raw.move, Cue.CAPTURE to R.raw.capture, Cue.CHECK to R.raw.check,
+            Cue.CASTLE to R.raw.castle, Cue.TURN to R.raw.turn, Cue.WIN to R.raw.win,
+            Cue.LOSE to R.raw.lose, Cue.ILLEGAL to R.raw.illegal,
+        ).forEach { (cue, res) -> ids[cue] = pool.load(app, res, 1) }
+    }
+
+    fun play(cue: Cue, vol: Float = volume): Boolean {
+        if (released) return false
+        val id = ids[cue] ?: return false
+        if (synchronized(ready) { id !in ready }) return false // still loading
+        return pool.play(id, vol, vol, 1, 0, 1f) != 0
+    }
+
+    fun release() {
+        released = true
+        pool.release()
+    }
+}
+
+/** Haptics whose rhythm follows the sound of each cue (pulse times = sound onsets). */
+class GameHaptics(context: Context) {
+    private val app = context.applicationContext
 
     @Suppress("DEPRECATION")
     private val vibrator: Vibrator? =
@@ -27,45 +67,56 @@ class Feedback(ctx: Context) {
             app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
 
-    fun yourTurn(sound: Boolean, vibrate: Boolean) {
-        if (sound) playSound()
-        if (vibrate) buzz()
+    private fun systemAllows(v: Vibrator): Boolean =
+        v.hasVibrator() &&
+            Settings.System.getInt(app.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
+
+    /** pulses: (startMs, lengthMs, amplitude 1..255) */
+    private fun pattern(v: Vibrator, vararg p: Triple<Int, Int, Int>): VibrationEffect {
+        val timings = ArrayList<Long>()
+        val amps = ArrayList<Int>()
+        var t = 0
+        for ((start, len, amp) in p) {
+            if (start > t) {
+                timings += (start - t).toLong()
+                amps += 0
+                t = start
+            }
+            timings += len.toLong()
+            amps += amp
+            t += len
+        }
+        val a = if (v.hasAmplitudeControl()) amps.toIntArray()
+        else amps.map { if (it > 0) VibrationEffect.DEFAULT_AMPLITUDE else 0 }.toIntArray()
+        return VibrationEffect.createWaveform(timings.toLongArray(), a, -1)
     }
 
-    private fun playSound() {
-        try {
-            val uri = RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_NOTIFICATION)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ringtone?.stop()
-            ringtone = RingtoneManager.getRingtone(app, uri)?.apply {
-                audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                if (Build.VERSION.SDK_INT >= 28) volume = 0.7f
-                play()
-            }
-        } catch (_: Exception) {
-        }
+    private fun effect(v: Vibrator, cue: Cue): VibrationEffect = when (cue) {
+        Cue.MOVE ->
+            if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+            else VibrationEffect.createOneShot(13, 70)
+        Cue.CAPTURE -> pattern(v, Triple(0, 25, 200), Triple(55, 15, 120))
+        Cue.CHECK -> pattern(v, Triple(0, 18, 150), Triple(90, 10, 200), Triple(160, 10, 200))
+        Cue.CASTLE -> pattern(v, Triple(0, 14, 90), Triple(90, 14, 90))
+        Cue.TURN -> pattern(v, Triple(0, 18, 130), Triple(150, 22, 180))
+        Cue.WIN -> pattern(v, Triple(0, 15, 110), Triple(170, 15, 150), Triple(340, 30, 220))
+        Cue.LOSE -> pattern(v, Triple(0, 25, 160), Triple(260, 20, 100))
+        Cue.ILLEGAL -> VibrationEffect.createOneShot(20, 60)
     }
 
     @Suppress("DEPRECATION")
-    private fun buzz() {
+    fun play(cue: Cue) {
         try {
             val v = vibrator ?: return
-            if (!v.hasVibrator()) return
-            val effect = if (Build.VERSION.SDK_INT >= 29) {
-                VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
-            } else {
-                VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1)
-            }
+            if (!systemAllows(v)) return
+            val e = effect(v, cue)
             if (Build.VERSION.SDK_INT >= 33) {
-                v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION))
+                v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
             } else {
                 v.vibrate(
-                    effect,
+                    e,
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
@@ -73,4 +124,16 @@ class Feedback(ctx: Context) {
         } catch (_: Exception) {
         }
     }
+}
+
+class Feedback(context: Context) {
+    private val sounds = GameSounds(context)
+    private val haptics = GameHaptics(context)
+
+    fun play(cue: Cue, sound: Boolean, vibrate: Boolean) {
+        if (sound) sounds.play(cue)
+        if (vibrate) haptics.play(cue)
+    }
+
+    fun release() = sounds.release()
 }

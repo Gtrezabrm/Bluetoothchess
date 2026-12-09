@@ -2,6 +2,7 @@ package app.btchess
 
 import androidx.annotation.StringRes
 import app.btchess.bt.Peer
+import app.btchess.bt.ScanPhase
 import app.btchess.engine.Board
 
 enum class Screen { HOME, HOST_WAIT, JOIN, GAME }
@@ -10,10 +11,11 @@ data class UiState(
     val screen: Screen = Screen.HOME,
     val name: String = "",
     val devices: List<Peer> = emptyList(),
+    val phase: ScanPhase = ScanPhase.IDLE,
+    val scanNote: String = "",
+    val diag: List<String> = emptyList(),
+    val hostStatus: String = "",
     val probingName: String = "",
-    val scanning: Boolean = false,
-    val probing: Boolean = false,
-    val showAll: Boolean = false,
     val sound: Boolean = true,
     val vibrate: Boolean = true,
     val connecting: Boolean = false,

@@ -15,7 +15,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.AlertDialog
@@ -69,12 +75,26 @@ class MainActivity : AppCompatActivity() {
         }
 
     private val discoverableLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            // resultCode = granted seconds, or RESULT_CANCELED when the user said no
+            vm.onDiscoverableResult(r.resultCode != RESULT_CANCELED)
+        }
+
+    private fun requestVisible() {
+        discoverableLauncher.launch(
+            Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
+        )
+    }
 
     private fun neededPermissions(host: Boolean): List<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (host) {
-                listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+                listOf(
+                    Manifest.permission.BLUETOOTH_CONNECT,
+                    Manifest.permission.BLUETOOTH_SCAN,
+                    Manifest.permission.BLUETOOTH_ADVERTISE,
+                )
             } else {
                 listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
             }
@@ -113,19 +133,19 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC // volume keys control game sound
         setContent {
             BtChessTheme {
                 App(
                     vm = vm,
                     onCreate = {
                         ensureReady(host = true) {
-                            discoverableLauncher.launch(
-                                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
-                                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
-                            )
-                            vm.startHosting()
+                            vm.startHosting() // listen + rename first, then ask to be visible
+                            requestVisible()
                         }
                     },
+                    onVisible = { ensureReady(host = true) { requestVisible() } },
+                    onPair = { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) },
                     onJoin = {
                         ensureReady(host = false) {
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
@@ -143,7 +163,13 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
+private fun App(
+    vm: ChessViewModel,
+    onCreate: () -> Unit,
+    onJoin: () -> Unit,
+    onVisible: () -> Unit,
+    onPair: () -> Unit,
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val game by vm.game.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
@@ -166,7 +192,16 @@ private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
     }
 
     Box {
-        Crossfade(targetState = ui.screen, label = "screen") { screen ->
+        AnimatedContent(
+            targetState = ui.screen,
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val dir = if (forward) 1 else -1
+                (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(300)) { dir * it / 10 }) togetherWith
+                    (fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { -dir * it / 10 })
+            },
+            label = "screen",
+        ) { screen ->
             when (screen) {
                 Screen.HOME -> HomeScreen(
                     name = ui.name,
@@ -175,19 +210,22 @@ private fun App(vm: ChessViewModel, onCreate: () -> Unit, onJoin: () -> Unit) {
                     onJoin = onJoin,
                     onLocal = vm::startLocal,
                 )
-                Screen.HOST_WAIT -> HostWaitScreen(onCancel = vm::goHome)
+                Screen.HOST_WAIT -> HostWaitScreen(
+                    hostStatus = ui.hostStatus,
+                    onVisible = onVisible,
+                    onCancel = vm::goHome,
+                )
                 Screen.JOIN -> JoinScreen(
                     devices = ui.devices,
-                    hosts = ui.devices.filter { it.host },
+                    phase = ui.phase,
+                    scanNote = ui.scanNote,
                     probingName = ui.probingName,
-                    showAll = ui.showAll,
-                    probing = ui.probing,
-                    onToggleAll = vm::toggleShowAll,
-                    scanning = ui.scanning,
+                    diag = ui.diag,
                     connecting = ui.connecting,
                     onRescan = vm::rescan,
                     onBack = vm::goHome,
                     onPick = vm::connectTo,
+                    onPair = onPair,
                 )
                 Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, ui.sound, ui.vibrate, onHome = vm::goHome) }
             }

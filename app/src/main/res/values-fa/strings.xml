@@ -17,6 +17,14 @@
     <string name="scanning">در حال جستجوی گوشی‌های اطراف…</string>
     <string name="rescan">جستجوی دوباره</string>
     <string name="paired">جفت‌شده</string>
+    <string name="pair_phone">جفت‌کردن گوشی</string>
+    <string name="report">گزارش جستجو</string>
+    <string name="share">اشتراک</string>
+    <string name="close">بستن</string>
+    <string name="host_badge">بازی</string>
+    <string name="phase_bonded">بررسی گوشی‌های جفت‌شده…</string>
+    <string name="make_visible">قابل مشاهده کردن</string>
+    <string name="not_visible">گوشی شما برای دیگران قابل مشاهده نیست. «قابل مشاهده کردن» را بزنید.</string>
     <string name="probing">در حال بررسی %1$s…</string>
     <string name="show_all">همه دستگاه‌ها</string>
     <string name="only_games">فقط بازی‌ها</string>
