@@ -72,7 +72,11 @@ class GameSounds(context: Context) {
             Cue.WIN to R.raw.win,
             Cue.LOSE to R.raw.lose,
             Cue.ILLEGAL to R.raw.illegal,
-        ).forEach { (cue, res) -> ids[cue] = pool.load(app, res, 1) }
+        ).forEach { (cue, res) ->
+            val sampleId = pool.load(app, res, 1)
+            ids[cue] = sampleId
+            if (sampleId == 0) failed += sampleId
+        }
     }
 
     fun play(cue: Cue, vol: Float = volume): Boolean = synchronized(lock) {
