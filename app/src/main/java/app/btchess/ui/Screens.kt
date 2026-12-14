@@ -1,6 +1,9 @@
 package app.btchess.ui
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.draw.drawBehind
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.Animatable
 import app.btchess.bt.ScanPhase
 import android.content.Intent
 import androidx.compose.ui.text.font.FontFamily
@@ -106,16 +109,57 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
     }
 }
 
+/** Staggered entrance: fades in and rises a little, [index] x 70 ms after the screen appears. */
 @Composable
-fun CheckerBackdrop() {
+fun Modifier.enter(index: Int): Modifier {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 70L)
+        a.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+    }
+    return this.graphicsLayer {
+        alpha = a.value
+        translationY = (1f - a.value) * 36.dp.toPx()
+    }
+}
+
+@Composable
+fun CheckerBackdrop(animated: Boolean = false) {
+    val drift = if (animated) {
+        rememberInfiniteTransition(label = "aurora").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse),
+            label = "drift",
+        )
+    } else {
+        null
+    }
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(Navy, NavyDeep)))
-        val s = 64.dp.toPx()
-        val cols = (size.width / s).toInt() + 1
-        val rows = (size.height / s).toInt() + 1
+        val d = drift?.value ?: 0.5f // read while drawing: no recomposition per frame
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Gold.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(w * (0.15f + 0.3f * d), h * (0.12f + 0.08f * d)), radius = w * 0.8f,
+            ),
+            radius = w * 0.8f, center = Offset(w * (0.15f + 0.3f * d), h * (0.12f + 0.08f * d)),
+        )
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Teal.copy(alpha = 0.13f), Color.Transparent),
+                center = Offset(w * (0.9f - 0.3f * d), h * (0.88f - 0.1f * d)), radius = w * 0.85f,
+            ),
+            radius = w * 0.85f, center = Offset(w * (0.9f - 0.3f * d), h * (0.88f - 0.1f * d)),
+        )
+        val sq = 64.dp.toPx()
+        val cols = (w / sq).toInt() + 1
+        val rows = (h / sq).toInt() + 1
         for (r in 0..rows) for (c in 0..cols) {
             if ((r + c) % 2 == 0) {
-                drawRect(Color.White.copy(alpha = 0.025f), Offset(c * s, r * s), Size(s, s))
+                drawRect(Color.White.copy(alpha = 0.02f), Offset(c * sq, r * sq), Size(sq, sq))
             }
         }
     }
@@ -189,7 +233,7 @@ fun HomeScreen(
     onLocal: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        CheckerBackdrop()
+        CheckerBackdrop(animated = true)
         Column(
             Modifier
                 .fillMaxSize()
@@ -200,7 +244,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Logo()
+            Box(Modifier.enter(0)) { Logo() }
             Spacer(Modifier.height(20.dp))
             Text(
                 stringResource(R.string.app_name),
@@ -208,14 +252,25 @@ fun HomeScreen(
                 fontWeight = FontWeight.Bold,
                 color = Ink,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.enter(1),
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.tagline),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.enter(2),
             )
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(32.dp))
+            Column(
+                Modifier
+                    .enter(3)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(Panel.copy(alpha = 0.72f))
+                    .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(32.dp))
+                    .padding(20.dp),
+            ) {
             OutlinedTextField(
                 value = name,
                 onValueChange = onName,
@@ -243,8 +298,9 @@ fun HomeScreen(
                 interactionSource = joinSrc,
                 modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(joinSrc),
             ) { Text(stringResource(R.string.join_game), fontWeight = FontWeight.SemiBold) }
+            }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onLocal) { Text(stringResource(R.string.local_play)) }
+            TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
         }
         // drawn last = on top, so it receives the taps
         LanguageSwitch(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp))
@@ -262,7 +318,7 @@ fun HostWaitScreen(hostStatus: String, onCancel: () -> Unit) {
         label = "t",
     )
     Box(Modifier.fillMaxSize()) {
-        CheckerBackdrop()
+        CheckerBackdrop(animated = true)
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -353,7 +409,7 @@ fun JoinScreen(
         label = "t",
     )
     Box(Modifier.fillMaxSize()) {
-        CheckerBackdrop()
+        CheckerBackdrop(animated = true)
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }

@@ -1,6 +1,12 @@
 package app.btchess.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -105,6 +111,7 @@ fun BoardView(
         BoxWithConstraints(
             modifier
                 .aspectRatio(1f)
+                .shadow(14.dp, RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp))
                 .border(2.dp, Color(0xFF2B3757), RoundedCornerShape(16.dp)),
         ) {
@@ -178,34 +185,15 @@ fun BoardView(
                                         },
                                     )
                                 }
-                                val pop by animateFloatAsState(
-                                    if (s in g.targets) 1f else 0f,
-                                    tween(150),
-                                    label = "pop",
-                                )
-                                if (pop > 0.01f) {
+                                AnimatedVisibility(
+                                    visible = s in g.targets,
+                                    enter = scaleIn(tween(150)) + fadeIn(tween(150)),
+                                    exit = scaleOut(tween(100)) + fadeOut(tween(100)),
+                                ) {
                                     if (p != 0) {
-                                        Box(
-                                            Modifier
-                                                .size(cell * 0.92f)
-                                                .graphicsLayer {
-                                                    scaleX = pop
-                                                    scaleY = pop
-                                                    alpha = pop
-                                                }
-                                                .border(3.dp, Gold.copy(alpha = 0.85f), CircleShape),
-                                        )
+                                        Box(Modifier.size(cell * 0.92f).border(3.dp, Gold.copy(alpha = 0.85f), CircleShape))
                                     } else {
-                                        Box(
-                                            Modifier
-                                                .size(cell * 0.3f)
-                                                .graphicsLayer {
-                                                    scaleX = pop
-                                                    scaleY = pop
-                                                    alpha = pop
-                                                }
-                                                .background(Gold.copy(alpha = 0.85f), CircleShape),
-                                        )
+                                        Box(Modifier.size(cell * 0.3f).background(Gold.copy(alpha = 0.85f), CircleShape))
                                     }
                                 }
                                 if (col == 0) {
