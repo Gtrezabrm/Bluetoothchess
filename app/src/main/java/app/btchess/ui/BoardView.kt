@@ -84,6 +84,21 @@ fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Mo
 }
 
 @Composable
+private fun TargetMark(show: Boolean, capture: Boolean, cell: Dp) {
+    AnimatedVisibility(
+        visible = show,
+        enter = scaleIn(tween(150)) + fadeIn(tween(150)),
+        exit = scaleOut(tween(100)) + fadeOut(tween(100)),
+    ) {
+        if (capture) {
+            Box(Modifier.size(cell * 0.92f).border(3.dp, Gold.copy(alpha = 0.85f), CircleShape))
+        } else {
+            Box(Modifier.size(cell * 0.3f).background(Gold.copy(alpha = 0.85f), CircleShape))
+        }
+    }
+}
+
+@Composable
 private fun CheckGlow(cell: Dp) {
     val a by rememberInfiniteTransition(label = "check").animateFloat(
         initialValue = 0.45f,
@@ -185,17 +200,7 @@ fun BoardView(
                                         },
                                     )
                                 }
-                                AnimatedVisibility(
-                                    visible = s in g.targets,
-                                    enter = scaleIn(tween(150)) + fadeIn(tween(150)),
-                                    exit = scaleOut(tween(100)) + fadeOut(tween(100)),
-                                ) {
-                                    if (p != 0) {
-                                        Box(Modifier.size(cell * 0.92f).border(3.dp, Gold.copy(alpha = 0.85f), CircleShape))
-                                    } else {
-                                        Box(Modifier.size(cell * 0.3f).background(Gold.copy(alpha = 0.85f), CircleShape))
-                                    }
-                                }
+                                TargetMark(s in g.targets, p != 0, cell)
                                 if (col == 0) {
                                     Text(
                                         text = (rank + 1).toString(),
