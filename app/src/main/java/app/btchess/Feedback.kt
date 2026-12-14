@@ -7,7 +7,6 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import android.media.SoundPool
 
 enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL }
@@ -67,9 +66,8 @@ class GameHaptics(context: Context) {
             app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
 
-    private fun systemAllows(v: Vibrator): Boolean =
-        v.hasVibrator() &&
-            Settings.System.getInt(app.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
+    // Not tied to the system "touch feedback" switch (many phones keep it off): the in-game chip decides.
+    private fun systemAllows(v: Vibrator): Boolean = v.hasVibrator()
 
     /** pulses: (startMs, lengthMs, amplitude 1..255) */
     private fun pattern(v: Vibrator, vararg p: Triple<Int, Int, Int>): VibrationEffect {
@@ -82,9 +80,10 @@ class GameHaptics(context: Context) {
                 amps += 0
                 t = start
             }
-            timings += len.toLong()
-            amps += amp
-            t += len
+            val l = maxOf(len, 24) // shorter pulses are often below what a motor can render
+            timings += l.toLong()
+            amps += maxOf(amp, 150)
+            t += l
         }
         val a = if (v.hasAmplitudeControl()) amps.toIntArray()
         else amps.map { if (it > 0) VibrationEffect.DEFAULT_AMPLITUDE else 0 }.toIntArray()
@@ -92,16 +91,14 @@ class GameHaptics(context: Context) {
     }
 
     private fun effect(v: Vibrator, cue: Cue): VibrationEffect = when (cue) {
-        Cue.MOVE ->
-            if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
-            else VibrationEffect.createOneShot(13, 70)
+        Cue.MOVE -> VibrationEffect.createOneShot(28, if (v.hasAmplitudeControl()) 170 else VibrationEffect.DEFAULT_AMPLITUDE)
         Cue.CAPTURE -> pattern(v, Triple(0, 25, 200), Triple(55, 15, 120))
         Cue.CHECK -> pattern(v, Triple(0, 18, 150), Triple(90, 10, 200), Triple(160, 10, 200))
         Cue.CASTLE -> pattern(v, Triple(0, 14, 90), Triple(90, 14, 90))
         Cue.TURN -> pattern(v, Triple(0, 18, 130), Triple(150, 22, 180))
         Cue.WIN -> pattern(v, Triple(0, 15, 110), Triple(170, 15, 150), Triple(340, 30, 220))
         Cue.LOSE -> pattern(v, Triple(0, 25, 160), Triple(260, 20, 100))
-        Cue.ILLEGAL -> VibrationEffect.createOneShot(20, 60)
+        Cue.ILLEGAL -> VibrationEffect.createOneShot(40, if (v.hasAmplitudeControl()) 150 else VibrationEffect.DEFAULT_AMPLITUDE)
     }
 
     @Suppress("DEPRECATION")
@@ -111,12 +108,12 @@ class GameHaptics(context: Context) {
             if (!systemAllows(v)) return
             val e = effect(v, cue)
             if (Build.VERSION.SDK_INT >= 33) {
-                v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+                v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
             } else {
                 v.vibrate(
                     e,
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )

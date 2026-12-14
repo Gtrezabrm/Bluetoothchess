@@ -12,6 +12,14 @@ val APP_UUID: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b10")
 
 const val NAME_PREFIX = "BTChess:"
 
+/** A connected line-based channel to the opponent (classic socket or BLE GATT). */
+interface Link {
+    val remoteName: String
+    fun start(onLine: (String) -> Unit, onClosed: () -> Unit)
+    fun send(line: String)
+    fun close()
+}
+
 data class Peer(
     val name: String,
     val address: String,
@@ -26,21 +34,21 @@ data class Peer(
  * A connected RFCOMM socket speaking a tiny line protocol ("CMD|arg\n").
  * Reading happens on its own thread; writes go through a single-thread executor so order is kept.
  */
-class BtLink(private val socket: BluetoothSocket) {
+class BtLink(private val socket: BluetoothSocket) : Link {
     private val writer = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var closed = false
 
     @get:SuppressLint("MissingPermission")
-    val remoteName: String
+    override val remoteName: String
         get() = try {
             socket.remoteDevice?.name ?: ""
         } catch (e: SecurityException) {
             ""
         }
 
-    fun start(onLine: (String) -> Unit, onClosed: () -> Unit) {
+    override fun start(onLine: (String) -> Unit, onClosed: () -> Unit) {
         Thread({
             try {
                 val reader = socket.inputStream.bufferedReader()
@@ -54,7 +62,7 @@ class BtLink(private val socket: BluetoothSocket) {
         }, "bt-reader").apply { isDaemon = true }.start()
     }
 
-    fun send(line: String) {
+    override fun send(line: String) {
         if (closed) return
         writer.execute {
             try {
@@ -65,7 +73,7 @@ class BtLink(private val socket: BluetoothSocket) {
         }
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         writer.shutdown()
         try {

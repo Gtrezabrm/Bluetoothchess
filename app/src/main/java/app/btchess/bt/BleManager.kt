@@ -1,0 +1,466 @@
+package app.btchess.bt
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Context
+import android.os.Build
+import android.os.ParcelUuid
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+
+/**
+ * Pairing-free discovery and play over Bluetooth Low Energy.
+ *
+ * Host: runs a GATT server and advertises our service UUID; the player's name rides along in the scan
+ * response (manufacturer data), so nothing about the phone's Bluetooth name has to change.
+ * Guest: scans silently for that UUID, lists the hosts by player name, and connects as GATT client.
+ * Both ends then speak the same newline protocol as before through [GattLink].
+ */
+@SuppressLint("MissingPermission")
+class BleManager(context: Context) {
+    private val ctx = context.applicationContext
+    private val mgr = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+    private val adapter get() = mgr?.adapter
+
+    companion object {
+        val SERVICE: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b11")
+        val RX: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b12") // guest -> host (write)
+        val TX: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b13") // host -> guest (notify)
+        val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        const val MFR_ID = 0xFFFF
+        private const val WANT_MTU = 185
+        private const val SEEN_TTL_MS = 6_000L
+    }
+
+    // ============================================================ host
+
+    private var server: BluetoothGattServer? = null
+    private var advCb: AdvertiseCallback? = null
+    private var hostLink: HostLink? = null
+    private var hostReady: CompletableDeferred<Link>? = null
+    private var hostDevice: BluetoothDevice? = null
+    private var hostNote = ""
+
+    @Volatile
+    var hostStatus = ""
+        private set
+
+    private inner class HostLink : GattLink() {
+        var device: BluetoothDevice? = null
+        var tx: BluetoothGattCharacteristic? = null
+
+        @Suppress("DEPRECATION")
+        override fun writeChunk(chunk: ByteArray): Boolean {
+            val s = server ?: return false
+            val d = device ?: return false
+            val c = tx ?: return false
+            return try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    s.notifyCharacteristicChanged(d, c, false, chunk) == 0
+                } else {
+                    c.value = chunk
+                    s.notifyCharacteristicChanged(d, c, false)
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        override fun release() {
+            if (hostLink === this) shutdownHost()
+        }
+    }
+
+    private fun nameBytes(name: String, max: Int): ByteArray {
+        var out = name.trim()
+        while (out.isNotEmpty() && out.toByteArray(Charsets.UTF_8).size > max) out = out.dropLast(1)
+        return out.toByteArray(Charsets.UTF_8)
+    }
+
+    /** Starts the GATT server and advertising. The returned deferred completes when a guest is fully connected. */
+    fun startHost(player: String): CompletableDeferred<Link>? {
+        shutdownHost()
+        val a = adapter
+        val m = mgr
+        if (a == null || m == null || !a.isEnabled) {
+            hostStatus = "Bluetooth is off"
+            return null
+        }
+        val adv = a.bluetoothLeAdvertiser
+        if (adv == null) {
+            hostStatus = "This phone cannot advertise over Bluetooth LE"
+            return null
+        }
+        val ready = CompletableDeferred<Link>()
+        hostReady = ready
+        val link = HostLink()
+        hostLink = link
+
+        val rx = BluetoothGattCharacteristic(
+            RX,
+            BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
+            BluetoothGattCharacteristic.PERMISSION_WRITE,
+        )
+        val tx = BluetoothGattCharacteristic(
+            TX, BluetoothGattCharacteristic.PROPERTY_NOTIFY, BluetoothGattCharacteristic.PERMISSION_READ,
+        )
+        tx.addDescriptor(
+            BluetoothGattDescriptor(CCCD, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE),
+        )
+        link.tx = tx
+        val svc = BluetoothGattService(SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        svc.addCharacteristic(rx)
+        svc.addCharacteristic(tx)
+
+        val cb = object : BluetoothGattServerCallback() {
+            override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    hostStatus = "GATT service failed ($status)"
+                    return
+                }
+                startAdvertising(adv, player)
+            }
+
+            override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    if (hostDevice == null) {
+                        hostDevice = device
+                        link.device = device
+                        hostStatus = "A phone connected, setting up…"
+                    } else if (hostDevice?.address != device.address) {
+                        try {
+                            server?.cancelConnection(device)
+                        } catch (_: Exception) {
+                        }
+                    }
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED &&
+                    hostDevice?.address == device.address
+                ) {
+                    hostDevice = null
+                    if (ready.isCompleted) {
+                        link.remoteLost()
+                    } else {
+                        link.device = null // a guest dropped during setup: keep waiting for the next one
+                        hostStatus = "Waiting for an opponent (visible nearby)"
+                    }
+                }
+            }
+
+            override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
+                link.chunkSize = (mtu - 3).coerceIn(20, 180)
+            }
+
+            override fun onCharacteristicWriteRequest(
+                device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic,
+                preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
+            ) {
+                if (characteristic.uuid == RX && value != null) link.feed(value)
+                if (responseNeeded) {
+                    server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+                }
+            }
+
+            override fun onDescriptorWriteRequest(
+                device: BluetoothDevice, requestId: Int, descriptor: BluetoothGattDescriptor,
+                preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
+            ) {
+                if (responseNeeded) {
+                    server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+                }
+                if (descriptor.uuid == CCCD && value != null && value.isNotEmpty() && value[0].toInt() != 0) {
+                    stopAdvertising()
+                    hostStatus = "Opponent connected"
+                    ready.complete(link)
+                }
+            }
+
+            override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+                link.opDone(status == BluetoothGatt.GATT_SUCCESS)
+            }
+        }
+        val s = try {
+            m.openGattServer(ctx, cb)
+        } catch (e: Exception) {
+            hostStatus = "openGattServer failed: ${e.message}"
+            null
+        }
+        if (s == null) {
+            shutdownHost()
+            return null
+        }
+        server = s
+        hostStatus = "Starting…"
+        if (!s.addService(svc)) {
+            hostStatus = "addService refused"
+            shutdownHost()
+            return null
+        }
+        return ready
+    }
+
+    private fun startAdvertising(adv: android.bluetooth.le.BluetoothLeAdvertiser, player: String) {
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+            .setConnectable(true)
+            .setTimeout(0)
+            .build()
+        val data = AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .addServiceUuid(ParcelUuid(SERVICE))
+            .build()
+        val resp = AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .addManufacturerData(MFR_ID, nameBytes(player, 24))
+            .build()
+        val cb = object : AdvertiseCallback() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+                hostStatus = "Waiting for an opponent (visible nearby)"
+            }
+
+            override fun onStartFailure(errorCode: Int) {
+                hostStatus = "Advertising failed, code $errorCode"
+                hostReady?.completeExceptionally(IllegalStateException(hostStatus))
+            }
+        }
+        advCb = cb
+        try {
+            adv.startAdvertising(settings, data, resp, cb)
+        } catch (e: Exception) {
+            hostStatus = "startAdvertising: ${e.message}"
+        }
+    }
+
+    private fun stopAdvertising() {
+        val cb = advCb ?: return
+        advCb = null
+        try {
+            adapter?.bluetoothLeAdvertiser?.stopAdvertising(cb)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Leaves host mode completely (stops advertising, drops the GATT server). */
+    fun shutdownHost() {
+        stopAdvertising()
+        try {
+            server?.close()
+        } catch (_: Exception) {
+        }
+        server = null
+        hostDevice = null
+        hostLink = null
+        hostReady = null
+    }
+
+    /** Cancels waiting; an already established link keeps its server. */
+    fun stopWaiting() {
+        stopAdvertising()
+        if (hostReady?.isCompleted != true) shutdownHost()
+    }
+
+    // ============================================================ guest: scan
+
+    private class Seen(var peer: Peer, var at: Long)
+
+    /** Silent background scan: emits the current list of nearby hosts (named by their app player name). */
+    fun scan(log: (String) -> Unit, note: (String) -> Unit): Flow<List<Peer>> = callbackFlow {
+        val sc = adapter?.bluetoothLeScanner
+        if (sc == null) {
+            note("Bluetooth is off or this phone has no Bluetooth LE scanner")
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val seen = HashMap<String, Seen>()
+        fun publish() {
+            val now = System.currentTimeMillis()
+            val list = synchronized(seen) {
+                seen.values.removeAll { now - it.at > SEEN_TTL_MS }
+                seen.values.map { it.peer }.sortedByDescending { it.rssi }
+            }
+            trySend(list)
+        }
+        val cb = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, r: ScanResult) {
+                val rec = r.scanRecord
+                val raw = rec?.getManufacturerSpecificData(MFR_ID)
+                val name = raw?.toString(Charsets.UTF_8)?.trim().orEmpty()
+                    .ifEmpty { r.device.address.takeLast(5) }
+                val p = Peer(name, r.device.address, false, r.device, host = true, rssi = r.rssi)
+                synchronized(seen) {
+                    if (seen[p.address] == null) log("found $name ${p.address} ${r.rssi} dBm")
+                    seen[p.address] = Seen(p, System.currentTimeMillis())
+                }
+                publish()
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                log("scan failed $errorCode")
+                note(
+                    when (errorCode) {
+                        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "Scan already running"
+                        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "Bluetooth is busy, toggle Bluetooth off and on"
+                        ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> "Android is throttling scans, wait 30 seconds"
+                        else -> "Scan failed (code $errorCode)"
+                    },
+                )
+            }
+        }
+        val filters = listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build())
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        try {
+            sc.startScan(filters, settings, cb)
+            log("scan started (BLE, service filter)")
+        } catch (e: Exception) {
+            note("Cannot scan: ${e.message}")
+        }
+        val pruner = launch {
+            while (isActive) {
+                delay(1_500)
+                publish()
+            }
+        }
+        awaitClose {
+            pruner.cancel()
+            try {
+                sc.stopScan(cb)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    // ============================================================ guest: connect
+
+    private inner class ClientLink(name: String) : GattLink(name) {
+        var gatt: BluetoothGatt? = null
+        var rx: BluetoothGattCharacteristic? = null
+
+        @Suppress("DEPRECATION")
+        override fun writeChunk(chunk: ByteArray): Boolean {
+            val g = gatt ?: return false
+            val c = rx ?: return false
+            return try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    g.writeCharacteristic(c, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
+                } else {
+                    c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    c.value = chunk
+                    g.writeCharacteristic(c)
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        override fun release() {
+            try {
+                gatt?.disconnect()
+                gatt?.close()
+            } catch (_: Exception) {
+            }
+            gatt = null
+        }
+    }
+
+    /** Connects to a listed host. Null on failure; [log] receives the reasons. */
+    suspend fun connect(p: Peer, log: (String) -> Unit): Link? = withContext(Dispatchers.IO) {
+        for (attempt in 1..2) {
+            val link = ClientLink(p.name)
+            val ready = CompletableDeferred<Boolean>()
+            val cb = object : BluetoothGattCallback() {
+                override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                    if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                        if (!g.requestMtu(WANT_MTU)) g.discoverServices()
+                    } else {
+                        log("gatt state=$newState status=$status")
+                        if (!ready.isCompleted) ready.complete(false) else link.remoteLost()
+                    }
+                }
+
+                override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                    if (status == BluetoothGatt.GATT_SUCCESS) link.chunkSize = (mtu - 3).coerceIn(20, 180)
+                    g.discoverServices()
+                }
+
+                @Suppress("DEPRECATION")
+                override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                    val svc = g.getService(SERVICE)
+                    val rxc = svc?.getCharacteristic(RX)
+                    val txc = svc?.getCharacteristic(TX)
+                    val cccd = txc?.getDescriptor(CCCD)
+                    if (status != BluetoothGatt.GATT_SUCCESS || rxc == null || txc == null || cccd == null) {
+                        log("services missing status=$status")
+                        ready.complete(false)
+                        return
+                    }
+                    link.rx = rxc
+                    g.setCharacteristicNotification(txc, true)
+                    val ok = if (Build.VERSION.SDK_INT >= 33) {
+                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0
+                    } else {
+                        cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        g.writeDescriptor(cccd)
+                    }
+                    if (!ok) ready.complete(false)
+                }
+
+                override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                    ready.complete(status == BluetoothGatt.GATT_SUCCESS)
+                }
+
+                override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+                    link.opDone(status == BluetoothGatt.GATT_SUCCESS)
+                }
+
+                // API 33+
+                override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+                    link.feed(value)
+                }
+
+                // API < 33
+                @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+                override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+                    if (Build.VERSION.SDK_INT < 33) c.value?.let { link.feed(it) }
+                }
+            }
+            try {
+                link.gatt = p.device.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
+            } catch (e: Exception) {
+                log("connectGatt: ${e.message}")
+                return@withContext null
+            }
+            val ok = withTimeoutOrNull(10_000) { ready.await() } == true
+            if (ok) return@withContext link
+            log("attempt $attempt failed")
+            link.close()
+            delay(600)
+        }
+        null
+    }
+}

@@ -74,19 +74,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private val discoverableLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-            // resultCode = granted seconds, or RESULT_CANCELED when the user said no
-            vm.onDiscoverableResult(r.resultCode != RESULT_CANCELED)
-        }
-
-    private fun requestVisible() {
-        discoverableLauncher.launch(
-            Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
-                .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
-        )
-    }
-
     private fun neededPermissions(host: Boolean): List<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (host) {
@@ -139,13 +126,8 @@ class MainActivity : AppCompatActivity() {
                 App(
                     vm = vm,
                     onCreate = {
-                        ensureReady(host = true) {
-                            vm.startHosting() // listen + rename first, then ask to be visible
-                            requestVisible()
-                        }
+                        ensureReady(host = true) { vm.startHosting() }
                     },
-                    onVisible = { ensureReady(host = true) { requestVisible() } },
-                    onPair = { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) },
                     onJoin = {
                         ensureReady(host = false) {
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
@@ -167,8 +149,6 @@ private fun App(
     vm: ChessViewModel,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
-    onVisible: () -> Unit,
-    onPair: () -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val game by vm.game.collectAsStateWithLifecycle()
@@ -212,12 +192,10 @@ private fun App(
                 )
                 Screen.HOST_WAIT -> HostWaitScreen(
                     hostStatus = ui.hostStatus,
-                    onVisible = onVisible,
                     onCancel = vm::goHome,
                 )
                 Screen.JOIN -> JoinScreen(
                     devices = ui.devices,
-                    phase = ui.phase,
                     scanNote = ui.scanNote,
                     probingName = ui.probingName,
                     diag = ui.diag,
@@ -225,7 +203,6 @@ private fun App(
                     onRescan = vm::rescan,
                     onBack = vm::goHome,
                     onPick = vm::connectTo,
-                    onPair = onPair,
                 )
                 Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, ui.sound, ui.vibrate, onHome = vm::goHome) }
             }

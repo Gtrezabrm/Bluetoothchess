@@ -8,13 +8,13 @@
     <string name="local_play">Play on this phone</string>
 
     <string name="waiting_title">Waiting for your opponent…</string>
-    <string name="waiting_body">Your phone is visible to nearby players.\nAsk your friend to tap “Join game” and pick your phone.</string>
+    <string name="waiting_body">Your game is visible to nearby players.\nAsk your friend to tap “Join game” and pick your name.</string>
     <string name="cancel">Cancel</string>
     <string name="back">‹ Back</string>
 
     <string name="join_title">Join a game</string>
-    <string name="join_hint">Your friend must tap “Create game” first. Then pick their phone from the list.</string>
-    <string name="scanning">Searching for nearby phones…</string>
+    <string name="join_hint">Nearby games appear here automatically. Just tap the one you want.</string>
+    <string name="scanning">Looking for nearby games…</string>
     <string name="rescan">Search again</string>
     <string name="paired">Paired</string>
     <string name="pair_phone">Pair a phone</string>
@@ -29,7 +29,7 @@
     <string name="show_all">All devices</string>
     <string name="only_games">Games only</string>
     <string name="no_host">No game found.\nAsk your friend to tap “Create game”, then search again.</string>
-    <string name="no_devices">No phones found.\nMake sure your friend tapped “Create game”, then search again.</string>
+    <string name="no_devices">No games nearby yet.\nYour friend should tap “Create game” and stay close.</string>
     <string name="connecting">Connecting…</string>
 
     <string name="connect_failed">Could not connect. Try again.</string>
@@ -86,4 +86,7 @@
     <string name="sound">Sound</string>
     <string name="vibration">Vibration</string>
     <string name="volume_muted">Media volume is zero. Raise it with the volume keys to hear game sounds.</string>
+    <string name="nearby_found">%1$d game(s) nearby</string>
+    <string name="waiting_player">Waiting for an opponent</string>
+    <string name="join_btn">Join</string>
 </resources>

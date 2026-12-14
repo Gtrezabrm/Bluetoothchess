@@ -8,13 +8,13 @@
     <string name="local_play">بازی روی همین گوشی</string>
 
     <string name="waiting_title">در انتظار حریف…</string>
-    <string name="waiting_body">گوشی شما برای بازیکنان اطراف قابل مشاهده است.\nاز دوستتان بخواهید «پیوستن به بازی» را بزند و گوشی شما را انتخاب کند.</string>
+    <string name="waiting_body">بازی شما برای بازیکنان نزدیک قابل مشاهده است.\nاز دوستتان بخواهید «پیوستن به بازی» را بزند و نام شما را انتخاب کند.</string>
     <string name="cancel">انصراف</string>
     <string name="back">‹ بازگشت</string>
 
     <string name="join_title">پیوستن به بازی</string>
-    <string name="join_hint">ابتدا دوستتان باید «ساخت بازی» را بزند. سپس گوشی او را از فهرست انتخاب کنید.</string>
-    <string name="scanning">در حال جستجوی گوشی‌های اطراف…</string>
+    <string name="join_hint">بازی‌های اطراف خودکار اینجا نشان داده می‌شوند. فقط روی بازی موردنظر بزنید.</string>
+    <string name="scanning">در حال جستجوی بازی‌های اطراف…</string>
     <string name="rescan">جستجوی دوباره</string>
     <string name="paired">جفت‌شده</string>
     <string name="pair_phone">جفت‌کردن گوشی</string>
@@ -29,7 +29,7 @@
     <string name="show_all">همه دستگاه‌ها</string>
     <string name="only_games">فقط بازی‌ها</string>
     <string name="no_host">بازی‌ای پیدا نشد.\nاز دوستتان بخواهید «ساخت بازی» را بزند و دوباره جستجو کنید.</string>
-    <string name="no_devices">گوشی‌ای پیدا نشد.\nمطمئن شوید دوستتان «ساخت بازی» را زده است و دوباره جستجو کنید.</string>
+    <string name="no_devices">هنوز بازی‌ای در اطراف نیست.\nدوستتان باید «ساخت بازی» را بزند و نزدیک بماند.</string>
     <string name="connecting">در حال اتصال…</string>
 
     <string name="connect_failed">اتصال برقرار نشد. دوباره تلاش کنید.</string>
@@ -86,4 +86,7 @@
     <string name="sound">صدا</string>
     <string name="vibration">لرزش</string>
     <string name="volume_muted">صدای مدیای گوشی صفر است. با کلیدهای صدا آن را بالا ببرید تا صدای بازی را بشنوید.</string>
+    <string name="nearby_found">%1$d بازی در اطراف</string>
+    <string name="waiting_player">منتظر حریف</string>
+    <string name="join_btn">ورود</string>
 </resources>

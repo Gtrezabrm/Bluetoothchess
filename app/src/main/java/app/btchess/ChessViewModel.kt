@@ -6,7 +6,8 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.btchess.bt.BtLink
+import app.btchess.bt.BleManager
+import app.btchess.bt.Link
 import app.btchess.bt.BtManager
 import app.btchess.bt.Peer
 import app.btchess.bt.ScanEvent
@@ -32,7 +33,8 @@ import kotlin.random.Random
  */
 class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("btchess", Context.MODE_PRIVATE)
-    private val bt = BtManager(app)
+    private val bt = BtManager(app) // only used to undo an old adapter rename
+    private val ble = BleManager(app)
 
     private val feedback = Feedback(app)
 
@@ -52,7 +54,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val _game = MutableStateFlow<GameUi?>(null)
     val game: StateFlow<GameUi?> = _game.asStateFlow()
 
-    private var link: BtLink? = null
+    private var link: Link? = null
     private var isHost = false
     private var job: Job? = null
     private var scanJob: Job? = null
@@ -86,6 +88,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val on = !_ui.value.vibrate
         _ui.update { it.copy(vibrate = on) }
         prefs.edit().putBoolean("vibrate", on).apply()
+        if (on) feedback.play(Cue.CAPTURE, false, true) // feel it right away
     }
 
     fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
@@ -94,24 +97,26 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun startHosting() {
         leaveLink()
         isHost = true
-        val rename = bt.advertise(_ui.value.name)
-        val listening = bt.listen()
-        _ui.update {
-            it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = "$rename listening=$listening")
-        }
-        if (!listening) {
+        val ready = ble.startHost(_ui.value.name)
+        _ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = ble.hostStatus) }
+        if (ready == null) {
+            val why = ble.hostStatus
             goHome()
-            notify(R.string.host_failed)
+            _ui.update { it.copy(notice = R.string.host_failed, diag = listOf("host: $why")) }
             return
         }
         viewModelScope.launch { // live status line on the waiting screen
             while (isHost && _ui.value.screen == Screen.HOST_WAIT) {
-                _ui.update { it.copy(hostStatus = bt.hostStatus()) }
-                delay(1_000)
+                _ui.update { it.copy(hostStatus = ble.hostStatus) }
+                delay(700)
             }
         }
         job = viewModelScope.launch {
-            val l = bt.accept()
+            val l = try {
+                ready.await()
+            } catch (e: Exception) {
+                null
+            }
             if (l != null) {
                 attach(l)
             } else {
@@ -132,51 +137,28 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update {
             it.copy(
                 screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = "",
-                phase = ScanPhase.BONDED, probingName = "", connecting = false, notice = null,
+                phase = ScanPhase.SEARCH, probingName = "", connecting = false, notice = null,
             )
         }
         scanJob = viewModelScope.launch {
-            bt.scan().collect { ev ->
-                when (ev) {
-                    is ScanEvent.Seen -> _ui.update { s ->
-                        val old = s.devices.firstOrNull { it.address == ev.peer.address }
-                        s.copy(
-                            devices = s.devices.filter { it.address != ev.peer.address } +
-                                ev.peer.copy(probe = old?.probe.orEmpty()),
-                        )
-                    }
-                    is ScanEvent.Log -> _ui.update { it.copy(diag = (it.diag + ev.line).takeLast(300)) }
-                    is ScanEvent.Phase -> _ui.update {
-                        it.copy(phase = ev.phase, scanNote = ev.note.ifEmpty { it.scanNote })
-                    }
-                    is ScanEvent.Probe -> _ui.update {
-                        it.copy(probingName = ev.peer.name, phase = ScanPhase.PROBE).markProbe(ev.peer.address, "…")
-                    }
-                    is ScanEvent.ProbeResult -> _ui.update { it.markProbe(ev.address, ev.result) }
-                    is ScanEvent.Joined -> {
-                        _ui.update { it.copy(phase = ScanPhase.IDLE, connecting = true) }
-                        attach(ev.link)
-                    }
-                    ScanEvent.Done -> _ui.update { it.copy(phase = ScanPhase.IDLE) }
-                }
-            }
+            ble.scan(
+                log = { line -> _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) } },
+                note = { msg -> _ui.update { it.copy(scanNote = msg) } },
+            ).collect { list -> _ui.update { it.copy(devices = list) } }
         }
     }
-
-    private fun UiState.markProbe(addr: String, r: String) =
-        copy(devices = devices.map { if (it.address == addr) it.copy(probe = r) else it })
 
     fun rescan() = goJoin()
 
     fun connectTo(p: Peer) {
         scanJob?.cancel()
         scanJob = null
-        bt.stopDiscovery()
-        _ui.update { it.copy(connecting = true, phase = ScanPhase.IDLE) }
+        _ui.update { it.copy(connecting = true, phase = ScanPhase.IDLE, probingName = p.name) }
         job = viewModelScope.launch {
-            val l = bt.connect(p)
+            val l = ble.connect(p) { line -> _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) } }
             if (l == null) {
                 _ui.update { it.copy(connecting = false, notice = R.string.connect_failed) }
+                goJoin() // back to the live list
             } else {
                 attach(l)
             }
@@ -202,16 +184,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         scanJob = null
         beat?.cancel()
         beat = null
-        bt.stopListening()
-        bt.stopDiscovery()
         link?.close()
         link = null
-        bt.restoreName()
+        ble.shutdownHost()
     }
 
     // ---------- connection ----------
 
-    private fun attach(l: BtLink) {
+    private fun attach(l: Link) {
         link = l
         opponentName = l.remoteName
         beat?.cancel()
@@ -227,7 +207,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             onClosed = { viewModelScope.launch { onClosed(l) } },
         )
         send("HI|" + _ui.value.name)
-        if (isHost) bt.restoreName() // a guest is connected, no need to advertise any more
         if (!isHost) {
             // the host must send START right away; otherwise give up instead of hanging forever
             viewModelScope.launch {
@@ -250,7 +229,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         link?.send(line)
     }
 
-    private fun onClosed(l: BtLink) {
+    private fun onClosed(l: Link) {
         if (l !== link) return
         val g = _game.value
         if (g == null) {

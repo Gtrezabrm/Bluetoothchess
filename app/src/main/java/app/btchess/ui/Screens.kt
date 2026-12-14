@@ -254,7 +254,7 @@ fun HomeScreen(
 // ---------------------------------------------------------------- host waiting
 
 @Composable
-fun HostWaitScreen(hostStatus: String, onVisible: () -> Unit, onCancel: () -> Unit) {
+fun HostWaitScreen(hostStatus: String, onCancel: () -> Unit) {
     val t by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -304,10 +304,6 @@ fun HostWaitScreen(hostStatus: String, onVisible: () -> Unit, onCancel: () -> Un
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            FilledTonalButton(onClick = onVisible, shape = RoundedCornerShape(22.dp)) {
-                Text(stringResource(R.string.make_visible))
-            }
-            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(22.dp)) {
                 Text(stringResource(R.string.cancel))
             }
@@ -318,9 +314,29 @@ fun HostWaitScreen(hostStatus: String, onVisible: () -> Unit, onCancel: () -> Un
 // ---------------------------------------------------------------- join
 
 @Composable
+private fun SignalBars(rssi: Int) {
+    val level = when {
+        rssi > -62 -> 4
+        rssi > -72 -> 3
+        rssi > -82 -> 2
+        else -> 1
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        for (i in 1..4) {
+            Box(
+                Modifier
+                    .width(5.dp)
+                    .height((5 + i * 4).dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (i <= level) Teal else PanelHi),
+            )
+        }
+    }
+}
+
+@Composable
 fun JoinScreen(
     devices: List<Peer>,
-    phase: ScanPhase,
     scanNote: String,
     probingName: String,
     diag: List<String>,
@@ -328,15 +344,13 @@ fun JoinScreen(
     onRescan: () -> Unit,
     onBack: () -> Unit,
     onPick: (Peer) -> Unit,
-    onPair: () -> Unit,
 ) {
     var showDiag by remember { mutableStateOf(false) }
-    val busy = phase != ScanPhase.IDLE
-    val list = devices.sortedWith(
-        compareByDescending<Peer> { it.host }
-            .thenByDescending { it.probe == "OK" }
-            .thenByDescending { it.paired }
-            .thenByDescending { it.rssi },
+    val t by rememberInfiniteTransition(label = "radar").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "t",
     )
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop()
@@ -344,10 +358,7 @@ fun JoinScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onPair) { Text(stringResource(R.string.pair_phone)) }
-                TextButton(onClick = onRescan, enabled = !busy && !connecting) {
-                    Text(stringResource(R.string.rescan))
-                }
+                TextButton(onClick = onRescan, enabled = !connecting) { Text(stringResource(R.string.rescan)) }
             }
             Text(
                 stringResource(R.string.join_title),
@@ -361,43 +372,50 @@ fun JoinScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(12.dp))
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    when (phase) {
-                        ScanPhase.BONDED -> stringResource(R.string.phase_bonded)
-                        ScanPhase.SEARCH -> stringResource(R.string.scanning)
-                        else -> stringResource(R.string.probing, probingName)
-                    },
-                    color = Teal,
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(if (devices.isEmpty()) 220.dp else 96.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    for (i in 0..2) {
+                        val ph = (t + i / 3f) % 1f
+                        drawCircle(
+                            color = Teal.copy(alpha = (1f - ph) * 0.5f),
+                            radius = size.minDimension / 2f * (0.3f + 0.7f * ph),
+                            style = Stroke(width = 2.5.dp.toPx()),
+                        )
+                    }
+                }
+                Logo(if (devices.isEmpty()) 64 else 44)
             }
+            Text(
+                if (devices.isEmpty()) stringResource(R.string.scanning) else stringResource(R.string.nearby_found, devices.size),
+                color = Teal,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
             if (scanNote.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(scanNote, color = Danger, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f)) {
-                if (list.isEmpty() && !busy) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(R.string.no_devices),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                if (devices.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_devices),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(list, key = { it.address }) { p ->
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(devices, key = { it.address }) { p ->
                             Surface(
                                 shape = RoundedCornerShape(26.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(26.dp))
                                     .clickable(enabled = !connecting) { onPick(p) },
                             ) {
                                 Row(
@@ -405,53 +423,47 @@ fun JoinScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(if (p.host) Gold.copy(alpha = 0.25f) else PanelHi),
+                                        Modifier.size(48.dp).clip(CircleShape).background(Gold.copy(alpha = 0.22f)),
                                         contentAlignment = Alignment.Center,
-                                    ) { Text("\u265F\uFE0E", color = Gold, fontSize = 22.sp) }
+                                    ) {
+                                        Text(
+                                            p.name.firstOrNull()?.toString().orEmpty().uppercase(),
+                                            color = Gold,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp,
+                                        )
+                                    }
                                     Spacer(Modifier.width(14.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             p.name,
                                             fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            buildString {
-                                                append(p.address)
-                                                if (p.rssi != Int.MIN_VALUE) append("  ${p.rssi} dBm")
-                                                if (p.probe.isNotEmpty()) append("  ${p.probe}")
-                                            },
+                                            stringResource(R.string.waiting_player),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    if (p.host) {
-                                        Text(
-                                            stringResource(R.string.host_badge),
-                                            color = Gold,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    } else if (p.paired) {
-                                        Text(
-                                            stringResource(R.string.paired),
-                                            color = Teal,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    }
+                                    SignalBars(p.rssi)
+                                    Spacer(Modifier.width(14.dp))
+                                    FilledTonalButton(
+                                        onClick = { onPick(p) },
+                                        enabled = !connecting,
+                                        shape = RoundedCornerShape(18.dp),
+                                    ) { Text(stringResource(R.string.join_btn)) }
                                 }
                             }
                         }
                     }
                 }
             }
-            TextButton(onClick = { showDiag = true }) { Text(stringResource(R.string.report)) }
+            TextButton(onClick = { showDiag = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.report), style = MaterialTheme.typography.labelSmall)
+            }
         }
         if (connecting) {
             Box(
@@ -462,6 +474,7 @@ fun JoinScreen(
                     CircularProgressIndicator()
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(R.string.connecting), fontWeight = FontWeight.SemiBold, color = Ink)
+                    if (probingName.isNotEmpty()) Text(probingName, color = Muted)
                 }
             }
         }
