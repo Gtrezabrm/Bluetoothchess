@@ -15,22 +15,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val Navy = Color(0xFF0D1321)
-val NavyDeep = Color(0xFF0A0F1B)
-val Panel = Color(0xFF172036)
-val PanelHi = Color(0xFF222F4E)
-val Gold = Color(0xFFF0B968)
+val Navy = Color(0xFF090C0E)
+val NavyDeep = Color(0xFF06080A)
+val Panel = Color(0xFF11161B)
+val PanelHi = Color(0xFF171E25)
+val Gold = Color(0xFFD4AF37)
 val Teal = Color(0xFF55D6C2)
-val Ink = Color(0xFFE8ECF4)
-val Muted = Color(0xFF8D98B3)
+val Ink = Color(0xFFF5F2EB)
+val Muted = Color(0xFF8B96A2)
 val Danger = Color(0xFFFF6B6B)
 
-val BoardLight = Color(0xFFCBD7EA)
-val BoardDark = Color(0xFF5C7AA8)
+val BoardLight = Color(0xFFE8DCC0)
+val BoardDark = Color(0xFF9C7A4E)
 
 private val Scheme = darkColorScheme(
     primary = Gold,
-    onPrimary = Color(0xFF2A1B00),
+    onPrimary = Color(0xFF0B0E11),
     secondary = Teal,
     onSecondary = Color(0xFF00201B),
     background = Navy,
@@ -40,7 +40,7 @@ private val Scheme = darkColorScheme(
     surfaceVariant = PanelHi,
     onSurfaceVariant = Muted,
     error = Danger,
-    outline = Color(0xFF5E6B94),
+    outline = Color(0xFF4A5560),
     secondaryContainer = PanelHi,
     onSecondaryContainer = Ink,
 )

@@ -128,7 +128,7 @@ fun BoardView(
                 .aspectRatio(1f)
                 .shadow(14.dp, RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .border(2.dp, Color(0xFF2B3757), RoundedCornerShape(16.dp)),
+                .border(2.dp, Color(0xFF3A2F1E), RoundedCornerShape(16.dp)),
         ) {
             val cell = maxWidth / 8
             val cellPx = with(LocalDensity.current) { cell.toPx() }

@@ -54,6 +54,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val _game = MutableStateFlow<GameUi?>(null)
     val game: StateFlow<GameUi?> = _game.asStateFlow()
 
+    private var statusJob: kotlinx.coroutines.Job? = null
     private var link: Link? = null
     private var isHost = false
     private var job: Job? = null
@@ -105,7 +106,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(notice = R.string.host_failed, diag = listOf("host: $why")) }
             return
         }
-        viewModelScope.launch { // live status line on the waiting screen
+        statusJob = viewModelScope.launch { // live status line on the waiting screen
             while (isHost && _ui.value.screen == Screen.HOST_WAIT) {
                 _ui.update { it.copy(hostStatus = ble.hostStatus) }
                 delay(700)
@@ -184,6 +185,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         scanJob = null
         beat?.cancel()
         beat = null
+        statusJob?.cancel()
+        statusJob = null
         link?.close()
         link = null
         ble.shutdownHost()

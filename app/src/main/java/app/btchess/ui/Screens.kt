@@ -288,16 +288,26 @@ fun HomeScreen(
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
                 interactionSource = createSrc,
-                modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(createSrc),
-            ) { Text(stringResource(R.string.create_game), fontWeight = FontWeight.SemiBold) }
+                modifier = Modifier.fillMaxWidth().height(66.dp).pressScale(createSrc),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.create_game), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Text(stringResource(R.string.create_sub), fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 0.75f })
+                }
+            }
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
                 onClick = onJoin,
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
                 interactionSource = joinSrc,
-                modifier = Modifier.fillMaxWidth().height(56.dp).pressScale(joinSrc),
-            ) { Text(stringResource(R.string.join_game), fontWeight = FontWeight.SemiBold) }
+                modifier = Modifier.fillMaxWidth().height(62.dp).pressScale(joinSrc),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.join_game), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.join_sub), fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 0.7f })
+                }
+            }
             }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }

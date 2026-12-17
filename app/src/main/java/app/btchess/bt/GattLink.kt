@@ -18,8 +18,8 @@ abstract class GattLink(override var remoteName: String = "") : Link {
     private var onClosed: (() -> Unit)? = null
     private var lostBeforeStart = false
 
-    @Volatile
-    protected var closed = false
+    private val closedFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+    protected val closed: Boolean get() = closedFlag.get()
 
     @Volatile
     var chunkSize = 20
@@ -71,9 +71,9 @@ abstract class GattLink(override var remoteName: String = "") : Link {
                     val line = String(partial.toByteArray(), Charsets.UTF_8)
                     partial.reset()
                     val h = onLine
-                    if (h == null) early += line else h(line)
+                    if (h != null) h(line) else if (early.size < 200) early += line
                 } else if (b != '\r'.code.toByte()) {
-                    partial.write(b.toInt())
+                    if (partial.size() < 4096) partial.write(b.toInt())
                 }
             }
         }
@@ -81,8 +81,7 @@ abstract class GattLink(override var remoteName: String = "") : Link {
 
     /** The radio link is gone (not a local close). */
     fun remoteLost() {
-        if (closed) return
-        closed = true
+        if (!closedFlag.compareAndSet(false, true)) return
         writer.interrupt()
         release()
         synchronized(lock) {
@@ -107,8 +106,7 @@ abstract class GattLink(override var remoteName: String = "") : Link {
     }
 
     override fun close() {
-        if (closed) return
-        closed = true
+        if (!closedFlag.compareAndSet(false, true)) return
         writer.interrupt()
         release()
     }

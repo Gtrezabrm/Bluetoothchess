@@ -89,4 +89,6 @@
     <string name="nearby_found">%1$d بازی در اطراف</string>
     <string name="waiting_player">منتظر حریف</string>
     <string name="join_btn">ورود</string>
+    <string name="create_sub">ساخت بازی و انتظار برای حریف</string>
+    <string name="join_sub">پیوستن به بازی نزدیک</string>
 </resources>

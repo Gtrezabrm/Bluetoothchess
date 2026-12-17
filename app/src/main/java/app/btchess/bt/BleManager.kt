@@ -59,6 +59,7 @@ class BleManager(context: Context) {
 
     // ============================================================ host
 
+    @Volatile
     private var server: BluetoothGattServer? = null
     private var advCb: AdvertiseCallback? = null
     private var hostLink: HostLink? = null
@@ -71,7 +72,9 @@ class BleManager(context: Context) {
         private set
 
     private inner class HostLink : GattLink() {
+        @Volatile
         var device: BluetoothDevice? = null
+        @Volatile
         var tx: BluetoothGattCharacteristic? = null
 
         @Suppress("DEPRECATION")
@@ -111,7 +114,7 @@ class BleManager(context: Context) {
             hostStatus = "Bluetooth is off"
             return null
         }
-        val adv = a.bluetoothLeAdvertiser
+        val adv = try { a.bluetoothLeAdvertiser } catch (_: SecurityException) { null }
         if (adv == null) {
             hostStatus = "This phone cannot advertise over Bluetooth LE"
             return null
@@ -181,7 +184,7 @@ class BleManager(context: Context) {
             ) {
                 if (characteristic.uuid == RX && value != null) link.feed(value)
                 if (responseNeeded) {
-                    server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+                    try { server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value) } catch (_: SecurityException) { }
                 }
             }
 
@@ -190,9 +193,9 @@ class BleManager(context: Context) {
                 preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
             ) {
                 if (responseNeeded) {
-                    server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+                    try { server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value) } catch (_: SecurityException) { }
                 }
-                if (descriptor.uuid == CCCD && value != null && value.isNotEmpty() && value[0].toInt() != 0) {
+                if (descriptor.uuid == CCCD && device.address == hostDevice?.address && value != null && value.isNotEmpty() && value[0].toInt() != 0) {
                     stopAdvertising()
                     hostStatus = "Opponent connected"
                     ready.complete(link)
@@ -215,7 +218,8 @@ class BleManager(context: Context) {
         }
         server = s
         hostStatus = "Starting…"
-        if (!s.addService(svc)) {
+        val added = try { s.addService(svc) } catch (_: SecurityException) { false }
+        if (!added) {
             hostStatus = "addService refused"
             shutdownHost()
             return null
@@ -455,7 +459,12 @@ class BleManager(context: Context) {
                 log("connectGatt: ${e.message}")
                 return@withContext null
             }
-            val ok = withTimeoutOrNull(10_000) { ready.await() } == true
+            val ok = try {
+                withTimeoutOrNull(10_000) { ready.await() } == true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                link.close()
+                throw e
+            }
             if (ok) return@withContext link
             log("attempt $attempt failed")
             link.close()

@@ -89,4 +89,6 @@
     <string name="nearby_found">%1$d game(s) nearby</string>
     <string name="waiting_player">Waiting for an opponent</string>
     <string name="join_btn">Join</string>
+    <string name="create_sub">Create a table and wait for your opponent</string>
+    <string name="join_sub">Join a nearby game</string>
 </resources>
