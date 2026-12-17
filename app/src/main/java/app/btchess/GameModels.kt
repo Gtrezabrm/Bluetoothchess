@@ -18,11 +18,13 @@ data class UiState(
     val probingName: String = "",
     val sound: Boolean = true,
     val vibrate: Boolean = true,
+    val colorPref: Int = 2, // 0 white, 1 black, 2 random
+    val minutes: Int = 0, // 0 = no clock
     val connecting: Boolean = false,
     @StringRes val notice: Int? = null,
 )
 
-enum class EndKind { CHECKMATE, STALEMATE, RESIGN, AGREED, FIFTY, MATERIAL, REPETITION, DISCONNECT }
+enum class EndKind { CHECKMATE, STALEMATE, RESIGN, AGREED, FIFTY, MATERIAL, REPETITION, DISCONNECT, TIMEOUT }
 
 /** whiteWins: true = white won, false = black won, null = draw / no winner. */
 data class GameEnd(val kind: EndKind, val whiteWins: Boolean?)
@@ -44,4 +46,7 @@ data class GameUi(
     val rematchMine: Boolean = false,
     val rematchTheirs: Boolean = false,
     val opponentGone: Boolean = false,
+    val clockMin: Int = 0,
+    val whiteMs: Long = 0,
+    val blackMs: Long = 0,
 )

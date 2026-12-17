@@ -185,6 +185,10 @@ private fun App(
             when (screen) {
                 Screen.HOME -> HomeScreen(
                     name = ui.name,
+                    color = ui.colorPref,
+                    minutes = ui.minutes,
+                    onColor = vm::setColorPref,
+                    onMinutes = vm::setMinutes,
                     onName = vm::setName,
                     onCreate = onCreate,
                     onJoin = onJoin,

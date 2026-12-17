@@ -91,4 +91,13 @@
     <string name="join_btn">Join</string>
     <string name="create_sub">Create a table and wait for your opponent</string>
     <string name="join_sub">Join a nearby game</string>
+    <string name="reason_timeout">Time ran out.</string>
+    <string name="color_label">Your pieces</string>
+    <string name="color_white">White</string>
+    <string name="color_black">Black</string>
+    <string name="color_random">Random</string>
+    <string name="time_label">Time per player</string>
+    <string name="time_none">No limit</string>
+    <string name="time_min">%1$d min</string>
+    <string name="opts_hint">Applies when you create the game</string>
 </resources>

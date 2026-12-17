@@ -1,5 +1,6 @@
 package app.btchess.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.drawBehind
 import kotlinx.coroutines.delay
@@ -225,8 +226,56 @@ fun LanguageSwitch(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun OptionRow(
+    label: String,
+    items: List<Pair<String, String>>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    hint: String? = null,
+) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+            if (hint != null) Text(hint, color = Gold, style = MaterialTheme.typography.labelMedium)
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEachIndexed { i, (glyph, text) ->
+                val on = i == selected
+                val bg by animateColorAsState(if (on) Gold.copy(alpha = 0.18f) else Navy.copy(alpha = 0.6f), tween(200), label = "bg")
+                val br by animateColorAsState(if (on) Gold.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.07f), tween(200), label = "br")
+                val src = remember { MutableInteractionSource() }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .pressScale(src)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(bg)
+                        .border(1.dp, br, RoundedCornerShape(18.dp))
+                        .clickable(interactionSource = src, indication = null) { onSelect(i) }
+                        .padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (glyph.isNotEmpty()) Text(glyph, fontSize = 18.sp, color = if (on) Gold else Muted, fontFamily = FontFamily.Default)
+                    Text(
+                        text,
+                        fontSize = 12.sp,
+                        color = if (on) Ink else Muted,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun HomeScreen(
     name: String,
+    color: Int,
+    minutes: Int,
+    onColor: (Int) -> Unit,
+    onMinutes: (Int) -> Unit,
     onName: (String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
@@ -280,7 +329,28 @@ fun HomeScreen(
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Muted),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+            OptionRow(
+                label = stringResource(R.string.color_label),
+                items = listOf(
+                    "\u2654" to stringResource(R.string.color_white),
+                    "\u21C4" to stringResource(R.string.color_random),
+                    "\u265A" to stringResource(R.string.color_black),
+                ),
+                selected = when (color) { 0 -> 0; 2 -> 1; else -> 2 },
+                onSelect = { onColor(when (it) { 0 -> 0; 1 -> 2; else -> 1 }) },
+            )
+            Spacer(Modifier.height(14.dp))
+            val none = stringResource(R.string.time_none)
+            val times = listOf(0, 3, 5, 10)
+            OptionRow(
+                label = stringResource(R.string.time_label),
+                items = times.map { m -> "" to (if (m == 0) "\u221E" else stringResource(R.string.time_min, m)) },
+                selected = times.indexOf(minutes).coerceAtLeast(0),
+                onSelect = { onMinutes(times[it]) },
+                hint = if (minutes == 0) none else null,
+            )
+            Spacer(Modifier.height(18.dp))
             val createSrc = remember { MutableInteractionSource() }
             val joinSrc = remember { MutableInteractionSource() }
             Button(
@@ -642,6 +712,7 @@ private fun PlayerCard(
     lead: Int,
     active: Boolean,
     check: Boolean,
+    clockMs: Long = -1,
 ) {
     val pulse by rememberInfiniteTransition(label = "turn").animateFloat(
         initialValue = 0.35f,
@@ -671,8 +742,27 @@ private fun PlayerCard(
             }
             if (check && active) {
                 Text(stringResource(R.string.check), color = Danger, fontWeight = FontWeight.Bold)
-            } else if (active) {
+            } else if (active && clockMs < 0) {
                 Text(stringResource(R.string.turn), color = Teal, fontWeight = FontWeight.Bold)
+            }
+            if (clockMs >= 0) {
+                val secs = (clockMs + 999) / 1000
+                val low = secs <= 10
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) (if (low) Danger.copy(alpha = 0.22f) else Gold.copy(alpha = 0.18f)) else PanelHi)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        "%d:%02d".format(secs / 60, secs % 60),
+                        color = if (low && active) Danger else if (active) Gold else Muted,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
             }
         }
     }
@@ -733,6 +823,7 @@ private fun resultReason(kind: EndKind): String = stringResource(
         EndKind.MATERIAL -> R.string.reason_material
         EndKind.REPETITION -> R.string.reason_repetition
         EndKind.DISCONNECT -> R.string.reason_disconnect
+        EndKind.TIMEOUT -> R.string.reason_timeout
     },
 )
 
@@ -779,12 +870,14 @@ fun GameScreen(
                 name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
                 lead = (oppLead).coerceAtLeast(0),
                 active = !over && b.white == oppWhite, check = check,
+                clockMs = if (g.clockMin > 0) (if (oppWhite) g.whiteMs else g.blackMs) else -1,
             )
             BoardView(g, flipped, vm::onSquare, Modifier.fillMaxWidth())
             PlayerCard(
                 name = meName, white = !oppWhite, captured = missing(b, oppWhite),
                 lead = (-oppLead).coerceAtLeast(0),
                 active = !over && b.white != oppWhite, check = check,
+                clockMs = if (g.clockMin > 0) (if (oppWhite) g.blackMs else g.whiteMs) else -1,
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { MoveStrip(g.sans) }
             if (!over) {

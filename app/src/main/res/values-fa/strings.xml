@@ -91,4 +91,13 @@
     <string name="join_btn">ورود</string>
     <string name="create_sub">ساخت بازی و انتظار برای حریف</string>
     <string name="join_sub">پیوستن به بازی نزدیک</string>
+    <string name="reason_timeout">زمان تمام شد.</string>
+    <string name="color_label">مهره‌ی شما</string>
+    <string name="color_white">سفید</string>
+    <string name="color_black">سیاه</string>
+    <string name="color_random">تصادفی</string>
+    <string name="time_label">زمان هر بازیکن</string>
+    <string name="time_none">بدون محدودیت</string>
+    <string name="time_min">%1$d دقیقه</string>
+    <string name="opts_hint">هنگام ساخت بازی اعمال می‌شود</string>
 </resources>

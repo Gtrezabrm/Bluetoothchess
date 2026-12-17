@@ -47,6 +47,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18),
             sound = prefs.getBoolean("sound", true),
             vibrate = prefs.getBoolean("vibrate", true),
+            colorPref = prefs.getInt("color", 2),
+            minutes = prefs.getInt("minutes", 0),
         )
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -69,6 +71,16 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val clean = n.replace("|", "").replace("\n", "").replace("\r", "").take(18)
         _ui.update { it.copy(name = clean) }
         prefs.edit().putString("name", clean).apply()
+    }
+
+    fun setColorPref(c: Int) {
+        _ui.update { it.copy(colorPref = c) }
+        prefs.edit().putInt("color", c).apply()
+    }
+
+    fun setMinutes(m: Int) {
+        _ui.update { it.copy(minutes = m) }
+        prefs.edit().putInt("minutes", m).apply()
     }
 
     fun toggleSound() {
@@ -169,7 +181,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun startLocal() {
         leaveLink()
         opponentName = ""
-        beginGame(myWhite = true, local = true)
+        beginGame(myWhite = true, local = true, minutes = _ui.value.minutes)
     }
 
     fun goHome() {
@@ -187,6 +199,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         beat = null
         statusJob?.cancel()
         statusJob = null
+        clockJob?.cancel()
+        clockJob = null
         link?.close()
         link = null
         ble.shutdownHost()
@@ -222,9 +236,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (isHost) {
-            val hostWhite = Random.nextBoolean()
-            send("START|" + if (hostWhite) "1" else "0")
-            beginGame(myWhite = hostWhite, local = false)
+            val hostWhite = when (_ui.value.colorPref) {
+                0 -> true
+                1 -> false
+                else -> Random.nextBoolean()
+            }
+            val min = _ui.value.minutes
+            send("START|" + (if (hostWhite) "1" else "0") + "|" + min)
+            beginGame(myWhite = hostWhite, local = false, minutes = min)
         }
     }
 
@@ -255,7 +274,13 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 if (arg.isNotBlank()) opponentName = arg.take(24)
                 _game.update { it?.copy(opponent = opponentName) }
             }
-            "START" -> if (!isHost) beginGame(myWhite = arg != "1", local = false)
+            "START" -> if (!isHost) {
+                val min = (parts.getOrNull(2)?.toIntOrNull() ?: 0).coerceIn(0, 180)
+                beginGame(myWhite = arg != "1", local = false, minutes = min)
+            }
+            "TMO" -> _game.value?.let { g ->
+                if (g.over == null) finish(g, GameEnd(EndKind.TIMEOUT, whiteWins = g.myWhite))
+            }
             "MV" -> remoteMove(arg)
             "RES" -> _game.value?.let { g ->
                 if (g.over == null) finish(g, GameEnd(EndKind.RESIGN, whiteWins = g.myWhite))
@@ -277,13 +302,50 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- game ----------
 
-    private fun beginGame(myWhite: Boolean, local: Boolean) {
+    private var baseW = 0L
+    private var baseB = 0L
+    private var turnStart = 0L
+    private var clockJob: kotlinx.coroutines.Job? = null
+
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+
+    private fun startClock(min: Int) {
+        clockJob?.cancel()
+        clockJob = null
+        if (min <= 0) return
+        baseW = min * 60_000L
+        baseB = baseW
+        turnStart = now()
+        clockJob = viewModelScope.launch {
+            while (true) {
+                delay(200)
+                val g = _game.value ?: continue
+                if (g.over != null) break
+                val used = now() - turnStart
+                val w = if (g.board.white) baseW - used else baseW
+                val bl = if (!g.board.white) baseB - used else baseB
+                val activeLeft = if (g.board.white) w else bl
+                if (activeLeft <= 0L && (g.local || g.board.white == g.myWhite)) {
+                    if (!g.local) send("TMO")
+                    finish(g, GameEnd(EndKind.TIMEOUT, whiteWins = !g.board.white))
+                    break
+                }
+                if (w / 1000 != g.whiteMs / 1000 || bl / 1000 != g.blackMs / 1000) {
+                    _game.value = g.copy(whiteMs = maxOf(w, 0), blackMs = maxOf(bl, 0))
+                }
+            }
+        }
+    }
+
+    private fun beginGame(myWhite: Boolean, local: Boolean, minutes: Int = 0) {
         val b = Board.start()
         keys = mutableListOf(b.key())
         _game.value = GameUi(
             board = b, myWhite = myWhite, local = local,
             opponent = opponentName, legal = b.legal().toList(),
+            clockMin = minutes, whiteMs = minutes * 60_000L, blackMs = minutes * 60_000L,
         )
+        startClock(minutes)
         _ui.update { it.copy(screen = Screen.GAME, connecting = false, phase = ScanPhase.IDLE) }
     }
 
@@ -339,6 +401,11 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val key = nb.key()
         keys.add(key)
         val moverWhite = b.white
+        if (g.clockMin > 0) {
+            val t = now()
+            if (moverWhite) baseW -= t - turnStart else baseB -= t - turnStart
+            turnStart = t
+        }
         val end: GameEnd? = when (nb.status()) {
             Board.CHECKMATE -> GameEnd(EndKind.CHECKMATE, moverWhite)
             Board.STALEMATE -> GameEnd(EndKind.STALEMATE, null)
@@ -350,6 +417,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             board = nb, selected = -1, targets = emptySet(), lastMove = m,
             sans = g.sans + san, legal = nb.legal().toList(), over = end,
             pendingPromo = null, drawOffered = false, drawPending = false,
+            whiteMs = if (g.clockMin > 0) maxOf(baseW, 0) else 0, blackMs = if (g.clockMin > 0) maxOf(baseB, 0) else 0,
         )
         if (!remote) send("MV|" + Board.uci(m))
         val cue = when {
@@ -422,7 +490,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun rematch() {
         val g = _game.value ?: return
         if (g.local) {
-            beginGame(myWhite = true, local = true)
+            beginGame(myWhite = true, local = true, minutes = g.clockMin)
             return
         }
         _game.value = g.copy(rematchMine = true)
@@ -434,8 +502,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val g = _game.value ?: return
         if (isHost && g.rematchMine && g.rematchTheirs && g.over?.kind != EndKind.DISCONNECT) {
             val hostWhite = !g.myWhite
-            send("START|" + if (hostWhite) "1" else "0")
-            beginGame(myWhite = hostWhite, local = false)
+            send("START|" + (if (hostWhite) "1" else "0") + "|" + g.clockMin)
+            beginGame(myWhite = hostWhite, local = false, minutes = g.clockMin)
         }
     }
 
