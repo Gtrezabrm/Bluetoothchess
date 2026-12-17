@@ -275,8 +275,9 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 _game.update { it?.copy(opponent = opponentName) }
             }
             "START" -> if (!isHost) {
-                val min = (parts.getOrNull(2)?.toIntOrNull() ?: 0).coerceIn(0, 180)
-                beginGame(myWhite = arg != "1", local = false, minutes = min)
+                val f = arg.split("|")
+                val min = (f.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, 180)
+                beginGame(myWhite = f[0] != "1", local = false, minutes = min)
             }
             "TMO" -> _game.value?.let { g ->
                 if (g.over == null) finish(g, GameEnd(EndKind.TIMEOUT, whiteWins = g.myWhite))

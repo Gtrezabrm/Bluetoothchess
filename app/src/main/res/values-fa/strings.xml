@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">شطرنج بلوتوث</string>
+    <string name="app_name">شطرنج بلوتوثی</string>
     <string name="tagline">دو گوشی، یک صفحه‌ی شطرنج.\nبدون نیاز به اینترنت، با بلوتوث شطرنج بازی کنید.</string>
     <string name="your_name">نام شما</string>
     <string name="create_game">ساخت بازی</string>

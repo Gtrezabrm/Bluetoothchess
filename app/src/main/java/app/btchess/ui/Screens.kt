@@ -289,12 +289,14 @@ fun HomeScreen(
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.enter(0)) { Logo() }
-            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguageSwitch() }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.enter(0)) { Logo(76) }
+            Spacer(Modifier.height(10.dp))
             Text(
                 stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineLarge,
@@ -303,14 +305,7 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.enter(1),
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.tagline),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.enter(2),
-            )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(18.dp))
             Column(
                 Modifier
                     .enter(3)
@@ -318,7 +313,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(32.dp))
                     .background(Panel.copy(alpha = 0.72f))
                     .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(32.dp))
-                    .padding(20.dp),
+                    .padding(16.dp),
             ) {
             OutlinedTextField(
                 value = name,
@@ -329,7 +324,7 @@ fun HomeScreen(
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Muted),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
             OptionRow(
                 label = stringResource(R.string.color_label),
                 items = listOf(
@@ -340,7 +335,7 @@ fun HomeScreen(
                 selected = when (color) { 0 -> 0; 2 -> 1; else -> 2 },
                 onSelect = { onColor(when (it) { 0 -> 0; 1 -> 2; else -> 1 }) },
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             val none = stringResource(R.string.time_none)
             val times = listOf(0, 3, 5, 10)
             OptionRow(
@@ -350,7 +345,7 @@ fun HomeScreen(
                 onSelect = { onMinutes(times[it]) },
                 hint = if (minutes == 0) none else null,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             val createSrc = remember { MutableInteractionSource() }
             val joinSrc = remember { MutableInteractionSource() }
             Button(
@@ -358,20 +353,20 @@ fun HomeScreen(
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
                 interactionSource = createSrc,
-                modifier = Modifier.fillMaxWidth().height(66.dp).pressScale(createSrc),
+                modifier = Modifier.fillMaxWidth().height(58.dp).pressScale(createSrc),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.create_game), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     Text(stringResource(R.string.create_sub), fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 0.75f })
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             FilledTonalButton(
                 onClick = onJoin,
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
                 interactionSource = joinSrc,
-                modifier = Modifier.fillMaxWidth().height(62.dp).pressScale(joinSrc),
+                modifier = Modifier.fillMaxWidth().height(54.dp).pressScale(joinSrc),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.join_game), fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -379,11 +374,9 @@ fun HomeScreen(
                 }
             }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(2.dp))
             TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
         }
-        // drawn last = on top, so it receives the taps
-        LanguageSwitch(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp))
     }
 }
 
