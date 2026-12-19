@@ -48,6 +48,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18),
             sound = prefs.getBoolean("sound", true),
             vibrate = prefs.getBoolean("vibrate", true),
+            ornaments = prefs.getBoolean("ornaments", true),
             colorPref = prefs.getInt("color", 2),
             minutes = prefs.getInt("minutes", 0),
         )
@@ -134,6 +135,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update { it.copy(notice = R.string.volume_muted) }
             }
         }
+    }
+
+    fun toggleOrnaments() {
+        val on = !_ui.value.ornaments
+        _ui.update { it.copy(ornaments = on) }
+        prefs.edit().putBoolean("ornaments", on).apply()
     }
 
     fun toggleVibrate() {

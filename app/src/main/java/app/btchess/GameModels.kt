@@ -18,6 +18,7 @@ data class UiState(
     val probingName: String = "",
     val sound: Boolean = true,
     val vibrate: Boolean = true,
+    val ornaments: Boolean = true,
     val colorPref: Int = 2, // 0 white, 1 black, 2 random
     val minutes: Int = 0, // 0 = no clock
     val connecting: Boolean = false,

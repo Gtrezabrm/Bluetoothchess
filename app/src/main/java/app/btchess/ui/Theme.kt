@@ -13,6 +13,13 @@ import app.btchess.R
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 
 val Navy = Color(0xFF0A1F1C)
@@ -83,4 +90,50 @@ fun BtChessTheme(content: @Composable () -> Unit) {
             )
         },
     )
+}
+
+/** Decorative Persian-style frames. Can be switched off in the app (Home screen) to get the plain look back. */
+val LocalOrnaments = androidx.compose.runtime.compositionLocalOf { true }
+
+@Composable
+fun Modifier.ornate(radius: androidx.compose.ui.unit.Dp = 26.dp): Modifier {
+    if (!LocalOrnaments.current) return this
+    return this.drawWithContent {
+        drawContent()
+        val r = radius.toPx()
+        val inset = 5.dp.toPx()
+        val line = Gold.copy(alpha = 0.30f)
+        drawRoundRect(
+            line, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+            CornerRadius(r - inset), style = Stroke(1.dp.toPx()),
+        )
+        val d = 3.5.dp.toPx()
+        val gap = 6.dp.toPx()
+        val mid = 14.dp.toPx()
+        val far = 25.dp.toPx()
+        val off = inset + 13.dp.toPx()
+        fun corner(ox: Float, oy: Float, sx: Float, sy: Float) {
+            val diamond = Path().apply {
+                moveTo(ox, oy - d); lineTo(ox + d, oy); lineTo(ox, oy + d); lineTo(ox - d, oy); close()
+            }
+            drawPath(diamond, Gold.copy(alpha = 0.85f))
+            val curlX = Path().apply {
+                moveTo(ox + sx * gap, oy)
+                quadraticBezierTo(ox + sx * mid, oy - sy * gap, ox + sx * far, oy)
+            }
+            val curlY = Path().apply {
+                moveTo(ox, oy + sy * gap)
+                quadraticBezierTo(ox - sx * gap, oy + sy * mid, ox, oy + sy * far)
+            }
+            val st = Stroke(1.dp.toPx())
+            drawPath(curlX, Gold.copy(alpha = 0.6f), style = st)
+            drawPath(curlY, Gold.copy(alpha = 0.6f), style = st)
+            drawCircle(Gold.copy(alpha = 0.7f), 1.5.dp.toPx(), Offset(ox + sx * (far + 2.dp.toPx()), oy))
+            drawCircle(Gold.copy(alpha = 0.7f), 1.5.dp.toPx(), Offset(ox, oy + sy * (far + 2.dp.toPx())))
+        }
+        corner(off, off, 1f, 1f)
+        corner(size.width - off, off, -1f, 1f)
+        corner(off, size.height - off, 1f, -1f)
+        corner(size.width - off, size.height - off, -1f, -1f)
+    }
 }

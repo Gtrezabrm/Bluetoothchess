@@ -276,6 +276,8 @@ fun HomeScreen(
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onLocal: () -> Unit,
+    ornaments: Boolean,
+    onOrnaments: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop(animated = true)
@@ -289,7 +291,27 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguageSwitch() }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (ornaments) Gold.copy(alpha = 0.18f) else Panel)
+                        .border(1.dp, if (ornaments) Gold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOrnaments)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "\u2726  " + stringResource(R.string.ornaments),
+                        fontSize = 12.sp,
+                        color = if (ornaments) Gold else Muted,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                LanguageSwitch()
+            }
             Spacer(Modifier.height(4.dp))
             Box(Modifier.enter(0)) { Logo(76) }
             Spacer(Modifier.height(10.dp))
@@ -309,6 +331,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(32.dp))
                     .background(Panel.copy(alpha = 0.72f))
                     .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(32.dp))
+                    .ornate(32.dp)
                     .padding(16.dp),
             ) {
             OutlinedTextField(
@@ -540,6 +563,7 @@ fun JoinScreen(
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth()
+                                    .ornate(26.dp)
                                     .clip(RoundedCornerShape(26.dp))
                                     .clickable(enabled = !connecting) { onPick(p) },
                             ) {
@@ -709,7 +733,7 @@ private fun PlayerCard(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "pulse",
     )
-    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.ornate(26.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
