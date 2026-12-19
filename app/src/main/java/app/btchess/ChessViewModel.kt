@@ -75,9 +75,10 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(screen = Screen.REVIEW) }
         reviewJob?.cancel()
         reviewJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val res = app.btchess.engine.Review.analyze(moves) { d, t ->
+            val me = this.coroutineContext[Job]
+            val res = app.btchess.engine.Review.analyze(moves) { d, _ ->
                 _review.update { it?.copy(done = d) }
-                isActive
+                me?.isActive != false
             }
             _review.update { it?.copy(done = it.total, result = res) }
         }
