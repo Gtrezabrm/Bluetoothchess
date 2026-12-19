@@ -49,6 +49,7 @@ import app.btchess.ui.GameScreen
 import app.btchess.ui.HomeScreen
 import app.btchess.ui.HostWaitScreen
 import app.btchess.ui.JoinScreen
+import app.btchess.ui.ReviewScreen
 
 class MainActivity : AppCompatActivity() {
     private val vm: ChessViewModel by viewModels()
@@ -152,6 +153,7 @@ private fun App(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val game by vm.game.collectAsStateWithLifecycle()
+    val review by vm.review.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     var confirmLeave by remember { mutableStateOf(false) }
 
@@ -168,7 +170,8 @@ private fun App(
     }
 
     BackHandler(enabled = ui.screen != Screen.HOME) {
-        if (ui.screen == Screen.GAME && game?.over == null) confirmLeave = true else vm.goHome()
+        if (ui.screen == Screen.REVIEW) vm.closeReview()
+        else if (ui.screen == Screen.GAME && game?.over == null) confirmLeave = true else vm.goHome()
     }
 
     Box {
@@ -208,6 +211,15 @@ private fun App(
                     onBack = vm::goHome,
                     onPick = vm::connectTo,
                 )
+                Screen.REVIEW -> review?.let { rv ->
+                    ReviewScreen(
+                        rv = rv,
+                        whiteName = if (game?.myWhite != false || game?.local == true) ui.name else (game?.opponent ?: ""),
+                        blackName = if (game?.myWhite == false && game?.local != true) ui.name else (game?.opponent ?: ""),
+                        onSelect = vm::reviewSelect,
+                        onBack = vm::closeReview,
+                    )
+                }
                 Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, ui.sound, ui.vibrate, onHome = vm::goHome) }
             }
         }

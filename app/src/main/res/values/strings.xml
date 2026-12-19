@@ -101,4 +101,15 @@
     <string name="time_min">%1$d min</string>
     <string name="opts_hint">Applies when you create the game</string>
     <string name="launcher_name" translatable="false">Bluetooth Chess</string>
+    <string name="review">Game review</string>
+    <string name="review_title">Game review</string>
+    <string name="review_running">Analysing the game…</string>
+    <string name="accuracy">Accuracy</string>
+    <string name="cls_best">Best</string>
+    <string name="cls_excellent">Excellent</string>
+    <string name="cls_good">Good</string>
+    <string name="cls_inaccuracy">Inaccuracy</string>
+    <string name="cls_mistake">Mistake</string>
+    <string name="cls_blunder">Blunder</string>
+    <string name="review_better">Better: %1$s</string>
 </resources>

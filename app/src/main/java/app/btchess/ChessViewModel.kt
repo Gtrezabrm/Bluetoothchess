@@ -56,6 +56,41 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val _game = MutableStateFlow<GameUi?>(null)
     val game: StateFlow<GameUi?> = _game.asStateFlow()
 
+    private val _review = MutableStateFlow<ReviewState?>(null)
+    val review: StateFlow<ReviewState?> = _review.asStateFlow()
+    private var reviewJob: Job? = null
+
+    fun openReview() {
+        val g = _game.value ?: return
+        if (g.moves.isEmpty()) return
+        val boards = ArrayList<Board>()
+        var b = Board.start()
+        boards.add(b)
+        for (m in g.moves) {
+            b = b.make(m)
+            boards.add(b)
+        }
+        val moves = g.moves
+        _review.value = ReviewState(0, moves.size + 1, null, boards, moves, g.sans, moves.size)
+        _ui.update { it.copy(screen = Screen.REVIEW) }
+        reviewJob?.cancel()
+        reviewJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val res = app.btchess.engine.Review.analyze(moves) { d, t ->
+                _review.update { it?.copy(done = d) }
+                isActive
+            }
+            _review.update { it?.copy(done = it.total, result = res) }
+        }
+    }
+
+    fun reviewSelect(i: Int) = _review.update { it?.copy(selected = i.coerceIn(0, it.moves.size)) }
+
+    fun closeReview() {
+        reviewJob?.cancel()
+        reviewJob = null
+        _ui.update { it.copy(screen = Screen.GAME) }
+    }
+
     private var statusJob: kotlinx.coroutines.Job? = null
     private var link: Link? = null
     private var isHost = false
@@ -199,6 +234,9 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         beat = null
         statusJob?.cancel()
         statusJob = null
+        reviewJob?.cancel()
+        reviewJob = null
+        _review.value = null
         clockJob?.cancel()
         clockJob = null
         link?.close()
@@ -416,7 +454,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         }
         _game.value = g.copy(
             board = nb, selected = -1, targets = emptySet(), lastMove = m,
-            sans = g.sans + san, legal = nb.legal().toList(), over = end,
+            sans = g.sans + san, moves = g.moves + m, legal = nb.legal().toList(), over = end,
             pendingPromo = null, drawOffered = false, drawPending = false,
             whiteMs = if (g.clockMin > 0) maxOf(baseW, 0) else 0, blackMs = if (g.clockMin > 0) maxOf(baseB, 0) else 0,
         )

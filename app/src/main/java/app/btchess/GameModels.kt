@@ -5,7 +5,7 @@ import app.btchess.bt.Peer
 import app.btchess.bt.ScanPhase
 import app.btchess.engine.Board
 
-enum class Screen { HOME, HOST_WAIT, JOIN, GAME }
+enum class Screen { HOME, HOST_WAIT, JOIN, GAME, REVIEW }
 
 data class UiState(
     val screen: Screen = Screen.HOME,
@@ -46,7 +46,18 @@ data class GameUi(
     val rematchMine: Boolean = false,
     val rematchTheirs: Boolean = false,
     val opponentGone: Boolean = false,
+    val moves: List<Int> = emptyList(),
     val clockMin: Int = 0,
     val whiteMs: Long = 0,
     val blackMs: Long = 0,
+)
+
+data class ReviewState(
+    val done: Int,
+    val total: Int,
+    val result: app.btchess.engine.Review.Result?,
+    val boards: List<Board>,
+    val moves: List<Int>,
+    val sans: List<String>,
+    val selected: Int,
 )

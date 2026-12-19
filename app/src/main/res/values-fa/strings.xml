@@ -100,4 +100,15 @@
     <string name="time_none">بدون محدودیت</string>
     <string name="time_min">%1$d دقیقه</string>
     <string name="opts_hint">هنگام ساخت بازی اعمال می‌شود</string>
+    <string name="review">بازبینی بازی</string>
+    <string name="review_title">بازبینی بازی</string>
+    <string name="review_running">در حال تحلیل بازی…</string>
+    <string name="accuracy">دقت</string>
+    <string name="cls_best">بهترین</string>
+    <string name="cls_excellent">عالی</string>
+    <string name="cls_good">خوب</string>
+    <string name="cls_inaccuracy">نادقیق</string>
+    <string name="cls_mistake">اشتباه</string>
+    <string name="cls_blunder">اشتباه فاحش</string>
+    <string name="review_better">بهتر: %1$s</string>
 </resources>

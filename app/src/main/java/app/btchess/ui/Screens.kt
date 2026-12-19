@@ -893,6 +893,12 @@ fun GameScreen(
                         onClick = onHome, shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.back_home)) }
+                    if (g.moves.size >= 2) {
+                        FilledTonalButton(
+                            onClick = vm::openReview, shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier.weight(1f).height(50.dp),
+                        ) { Text(stringResource(R.string.review)) }
+                    }
                     if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(
                             onClick = vm::rematch, enabled = !g.rematchMine,
