@@ -901,7 +901,7 @@ fun GameScreen(
                         FilledTonalButton(
                             onClick = vm::openReview, shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.weight(1f).height(50.dp),
-                        ) { Text(stringResource(R.string.review)) }
+                        ) { Text(stringResource(R.string.review_btn), maxLines = 1, fontSize = 13.sp) }
                     }
                     if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(

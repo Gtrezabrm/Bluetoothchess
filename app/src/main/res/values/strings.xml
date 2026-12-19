@@ -118,4 +118,5 @@
     <string name="takeback_none">Nothing to take back yet</string>
     <string name="takeback_title">Takeback requested</string>
     <string name="takeback_body">%1$s asks to take back a move. Allow it?</string>
+    <string name="review_btn">Review</string>
 </resources>

@@ -84,10 +84,10 @@ class BleManager(context: Context) {
             val c = tx ?: return false
             return try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    s.notifyCharacteristicChanged(d, c, false, chunk) == 0
+                    s.notifyCharacteristicChanged(d, c, true, chunk) == 0
                 } else {
                     c.value = chunk
-                    s.notifyCharacteristicChanged(d, c, false)
+                    s.notifyCharacteristicChanged(d, c, true)
                 }
             } catch (_: Exception) {
                 false
@@ -130,7 +130,7 @@ class BleManager(context: Context) {
             BluetoothGattCharacteristic.PERMISSION_WRITE,
         )
         val tx = BluetoothGattCharacteristic(
-            TX, BluetoothGattCharacteristic.PROPERTY_NOTIFY, BluetoothGattCharacteristic.PERMISSION_READ,
+            TX, BluetoothGattCharacteristic.PROPERTY_INDICATE, BluetoothGattCharacteristic.PERMISSION_READ,
         )
         tx.addDescriptor(
             BluetoothGattDescriptor(CCCD, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE),
@@ -426,9 +426,9 @@ class BleManager(context: Context) {
                     link.rx = rxc
                     g.setCharacteristicNotification(txc, true)
                     val ok = if (Build.VERSION.SDK_INT >= 33) {
-                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0
+                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == 0
                     } else {
-                        cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        cccd.value = BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
                         g.writeDescriptor(cccd)
                     }
                     if (!ok) ready.complete(false)

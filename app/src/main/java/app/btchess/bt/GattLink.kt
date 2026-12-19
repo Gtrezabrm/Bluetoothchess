@@ -51,6 +51,8 @@ abstract class GattLink(override var remoteName: String = "") : Link {
                 }
             }
         } catch (_: InterruptedException) {
+        } catch (_: Exception) {
+            remoteLost()
         }
     }, "gatt-writer").apply { isDaemon = true }
 

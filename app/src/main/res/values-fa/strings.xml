@@ -117,4 +117,5 @@
     <string name="takeback_none">هنوز حرکتی برای برگشت نیست</string>
     <string name="takeback_title">درخواست برگشت حرکت</string>
     <string name="takeback_body">%1$s می‌خواهد حرکتش را برگرداند. موافقید؟</string>
+    <string name="review_btn">بازبینی</string>
 </resources>

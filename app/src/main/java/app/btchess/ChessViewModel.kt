@@ -256,7 +256,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(5_000)
                 if (link !== l) break
-                send("PING")
+                send("PING|" + (_game.value?.moves?.size ?: 0))
             }
         }
         l.start(
@@ -353,6 +353,25 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             "TNO" -> {
                 _game.update { it?.copy(takebackPending = false) }
                 notify(R.string.takeback_declined)
+            }
+            "PING" -> _game.value?.let { g ->
+                val theirs = arg.toIntOrNull() ?: return@let
+                if (!g.local && g.over == null && theirs > g.moves.size) send("NEED") // a move got lost on the way
+            }
+            "NEED" -> _game.value?.let { g ->
+                if (!g.local && g.moves.isNotEmpty()) send("ALL|" + g.moves.joinToString(",") { Board.uci(it) })
+            }
+            "ALL" -> _game.value?.let { g ->
+                if (g.local || g.over != null) return@let
+                val list = arg.split(",").filter { it.isNotEmpty() }
+                if (list.size <= g.moves.size) return@let
+                for (i in g.moves.indices) if (Board.uci(g.moves[i]) != list[i]) return@let // histories differ: do nothing
+                for (i in g.moves.size until list.size) {
+                    val cur = _game.value ?: return@let
+                    val m = Board.parseUci(cur.board, list[i])
+                    if (m < 0) return@let
+                    play(m, remote = true)
+                }
             }
             "RMT" -> {
                 _game.update { it?.copy(rematchTheirs = true) }
