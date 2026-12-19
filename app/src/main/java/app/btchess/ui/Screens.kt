@@ -184,16 +184,11 @@ fun Logo(size: Int = 104) {
             .background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.35f), Color.Transparent)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size((size * 0.72f).dp)
-                .clip(CircleShape)
-                .background(PanelHi)
-                .border(2.dp, Gold, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("♞︎", fontSize = (size * 0.42f).sp, color = Gold)
-        }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.logo),
+            contentDescription = null,
+            modifier = Modifier.size((size * 0.9f).dp),
+        )
     }
 }
 
