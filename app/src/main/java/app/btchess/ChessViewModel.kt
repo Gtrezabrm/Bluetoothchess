@@ -99,6 +99,9 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var scanJob: Job? = null
     private var beat: Job? = null
+    private var watch: Job? = null
+    @Volatile
+    private var lastRx = 0L
     private var opponentName = ""
     private var keys = mutableListOf<String>()
 
@@ -238,6 +241,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         statusJob = null
         reviewJob?.cancel()
         reviewJob = null
+        watch?.cancel()
+        watch = null
         _review.value = null
         clockJob?.cancel()
         clockJob = null
@@ -251,6 +256,17 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private fun attach(l: Link) {
         link = l
         opponentName = l.remoteName
+        lastRx = android.os.SystemClock.elapsedRealtime()
+        watch?.cancel()
+        watch = viewModelScope.launch { // only a warning: never closes the game
+            while (true) {
+                delay(2_000)
+                if (link !== l) break
+                val g = _game.value ?: continue
+                val slow = !g.local && g.over == null && android.os.SystemClock.elapsedRealtime() - lastRx > 12_000
+                if (slow != g.slowLink) _game.value = g.copy(slowLink = slow)
+            }
+        }
         beat?.cancel()
         beat = viewModelScope.launch {
             while (true) {
@@ -307,6 +323,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onLine(line: String) {
+        lastRx = android.os.SystemClock.elapsedRealtime()
+        _game.value?.takeIf { it.slowLink }?.let { _game.value = it.copy(slowLink = false) }
         val parts = line.split("|", limit = 2)
         val arg = parts.getOrNull(1).orEmpty()
         when (parts[0]) {

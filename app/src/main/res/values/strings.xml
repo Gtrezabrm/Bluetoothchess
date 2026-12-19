@@ -119,4 +119,5 @@
     <string name="takeback_title">Takeback requested</string>
     <string name="takeback_body">%1$s asks to take back a move. Allow it?</string>
     <string name="review_btn">Review</string>
+    <string name="slow_link">Connection is slow… waiting for your opponent</string>
 </resources>

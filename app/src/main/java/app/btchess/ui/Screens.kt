@@ -855,6 +855,19 @@ fun GameScreen(
                     ToggleChip(if (vibrate) "\uD83D\uDCF3" else "\uD83D\uDCF4", stringResource(R.string.vibration), vibrate, vm::toggleVibrate)
                 }
             }
+            androidx.compose.animation.AnimatedVisibility(visible = g.slowLink && !over) {
+                Text(
+                    stringResource(R.string.slow_link),
+                    color = Gold,
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Gold.copy(alpha = 0.14f))
+                        .padding(vertical = 8.dp),
+                )
+            }
             PlayerCard(
                 name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
                 lead = (oppLead).coerceAtLeast(0),
