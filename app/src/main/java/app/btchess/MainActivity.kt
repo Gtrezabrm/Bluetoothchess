@@ -198,8 +198,6 @@ private fun App(
                     onCreate = onCreate,
                     onJoin = onJoin,
                     onLocal = vm::startLocal,
-                    ornaments = ui.ornaments,
-                    onOrnaments = vm::toggleOrnaments,
                 )
                 Screen.HOST_WAIT -> HostWaitScreen(
                     hostStatus = ui.hostStatus,

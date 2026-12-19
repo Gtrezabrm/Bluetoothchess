@@ -125,6 +125,55 @@ fun Modifier.enter(index: Int): Modifier {
     }
 }
 
+/** Very faint geometric (eight-point star) pattern, only in the top and bottom margins. */
+@Composable
+private fun Arabesque() {
+    Canvas(Modifier.fillMaxSize()) {
+        val tile = 72.dp.toPx()
+        val h = tile * 0.30f
+        val d = h * 1.4142f
+        val col = Gold.copy(alpha = 0.06f)
+        val st = Stroke(1.dp.toPx())
+        val bands = listOf(0f to size.height * 0.15f, size.height * 0.85f to size.height)
+        for ((y0, y1) in bands) {
+            var y = y0
+            while (y < y1) {
+                var x = 0f
+                while (x < size.width + tile) {
+                    val cx = x + tile / 2
+                    val cy = y + tile / 2
+                    val sqr = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(cx - h, cy - h); lineTo(cx + h, cy - h); lineTo(cx + h, cy + h); lineTo(cx - h, cy + h); close()
+                    }
+                    val dia = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(cx, cy - d); lineTo(cx + d, cy); lineTo(cx, cy + d); lineTo(cx - d, cy); close()
+                    }
+                    drawPath(sqr, col, style = st)
+                    drawPath(dia, col, style = st)
+                    x += tile
+                }
+                y += tile
+            }
+        }
+    }
+}
+
+@Composable
+fun GoldDivider(modifier: Modifier = Modifier) {
+    Canvas(modifier.width(150.dp).height(10.dp)) {
+        val y = size.height / 2
+        val c = size.width / 2
+        val gap = 10.dp.toPx()
+        drawLine(Gold.copy(alpha = 0.4f), Offset(0f, y), Offset(c - gap, y), 1.dp.toPx())
+        drawLine(Gold.copy(alpha = 0.4f), Offset(c + gap, y), Offset(size.width, y), 1.dp.toPx())
+        val d = 4.dp.toPx()
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c, y - d); lineTo(c + d, y); lineTo(c, y + d); lineTo(c - d, y); close()
+        }
+        drawPath(p, Gold.copy(alpha = 0.9f))
+    }
+}
+
 @Composable
 fun CheckerBackdrop(animated: Boolean = false) {
     val drift = if (animated) {
@@ -156,15 +205,8 @@ fun CheckerBackdrop(animated: Boolean = false) {
             ),
             radius = w * 0.85f, center = Offset(w * (0.9f - 0.3f * d), h * (0.88f - 0.1f * d)),
         )
-        val sq = 64.dp.toPx()
-        val cols = (w / sq).toInt() + 1
-        val rows = (h / sq).toInt() + 1
-        for (r in 0..rows) for (c in 0..cols) {
-            if ((r + c) % 2 == 0) {
-                drawRect(Color.White.copy(alpha = 0.02f), Offset(c * sq, r * sq), Size(sq, sq))
-            }
-        }
     }
+    Arabesque()
 }
 
 @Composable
@@ -198,21 +240,27 @@ fun Logo(size: Int = 104) {
 @Composable
 fun LanguageSwitch(modifier: Modifier = Modifier) {
     val current = LocalConfiguration.current.locales[0].language
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(Panel)
+            .border(1.dp, Gold.copy(alpha = 0.3f), RoundedCornerShape(50))
+            .padding(3.dp),
+    ) {
         listOf("fa" to "\u0641\u0627\u0631\u0633\u06CC", "en" to "English").forEach { (tag, label) ->
             val on = current == tag
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (on) Gold else PanelHi)
+                    .background(if (on) Gold else Color.Transparent)
                     .clickable(enabled = !on) {
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
                     }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(
                     label,
-                    color = if (on) Color(0xFF2A1B00) else Ink,
+                    color = if (on) Color(0xFF0B1F1A) else Muted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -276,8 +324,6 @@ fun HomeScreen(
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onLocal: () -> Unit,
-    ornaments: Boolean,
-    onOrnaments: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop(animated = true)
@@ -291,27 +337,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (ornaments) Gold.copy(alpha = 0.18f) else Panel)
-                        .border(1.dp, if (ornaments) Gold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOrnaments)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "\u2726  " + stringResource(R.string.ornaments),
-                        fontSize = 12.sp,
-                        color = if (ornaments) Gold else Muted,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                LanguageSwitch()
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguageSwitch() }
             Spacer(Modifier.height(4.dp))
             Box(Modifier.enter(0)) { Logo(76) }
             Spacer(Modifier.height(10.dp))
@@ -323,7 +349,9 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.enter(1),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(8.dp))
+            GoldDivider(Modifier.enter(2))
+            Spacer(Modifier.height(14.dp))
             Column(
                 Modifier
                     .enter(3)
@@ -355,14 +383,12 @@ fun HomeScreen(
                 onSelect = { onColor(when (it) { 0 -> 0; 1 -> 2; else -> 1 }) },
             )
             Spacer(Modifier.height(10.dp))
-            val none = stringResource(R.string.time_none)
             val times = listOf(0, 3, 5, 10)
             OptionRow(
                 label = stringResource(R.string.time_label),
                 items = times.map { m -> "" to (if (m == 0) "\u221E" else stringResource(R.string.time_min, m)) },
                 selected = times.indexOf(minutes).coerceAtLeast(0),
                 onSelect = { onMinutes(times[it]) },
-                hint = if (minutes == 0) none else null,
             )
             Spacer(Modifier.height(14.dp))
             val createSrc = remember { MutableInteractionSource() }
@@ -380,8 +406,9 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = onJoin,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Teal.copy(alpha = 0.7f)),
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
                 interactionSource = joinSrc,
@@ -756,7 +783,11 @@ private fun PlayerCard(
             if (check && active) {
                 Text(stringResource(R.string.check), color = Danger, fontWeight = FontWeight.Bold)
             } else if (active && clockMs < 0) {
-                Text(stringResource(R.string.turn), color = Teal, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Teal.copy(alpha = pulse)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.turn), color = Teal, fontWeight = FontWeight.Bold)
+                }
             }
             if (clockMs >= 0) {
                 val secs = (clockMs + 999) / 1000

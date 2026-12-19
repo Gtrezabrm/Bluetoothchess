@@ -128,7 +128,7 @@ fun BoardView(
                 .aspectRatio(1f)
                 .shadow(14.dp, RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .border(2.dp, if (LocalOrnaments.current) Gold.copy(alpha = 0.6f) else Color(0xFF0E3A31), RoundedCornerShape(16.dp)),
+                .border(2.dp, Gold.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
         ) {
             val cell = maxWidth / 8
             val cellPx = with(LocalDensity.current) { cell.toPx() }
