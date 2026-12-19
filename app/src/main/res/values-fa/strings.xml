@@ -111,4 +111,10 @@
     <string name="cls_mistake">اشتباه</string>
     <string name="cls_blunder">اشتباه فاحش</string>
     <string name="review_better">بهتر: %1$s</string>
+    <string name="takeback">برگشت</string>
+    <string name="takeback_sent">درخواست برگشت حرکت ارسال شد</string>
+    <string name="takeback_declined">برگشت حرکت رد شد</string>
+    <string name="takeback_none">هنوز حرکتی برای برگشت نیست</string>
+    <string name="takeback_title">درخواست برگشت حرکت</string>
+    <string name="takeback_body">%1$s می‌خواهد حرکتش را برگرداند. موافقید؟</string>
 </resources>

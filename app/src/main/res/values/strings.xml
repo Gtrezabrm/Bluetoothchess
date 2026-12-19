@@ -112,4 +112,10 @@
     <string name="cls_mistake">Mistake</string>
     <string name="cls_blunder">Blunder</string>
     <string name="review_better">Better: %1$s</string>
+    <string name="takeback">Takeback</string>
+    <string name="takeback_sent">Takeback request sent</string>
+    <string name="takeback_declined">Takeback declined</string>
+    <string name="takeback_none">Nothing to take back yet</string>
+    <string name="takeback_title">Takeback requested</string>
+    <string name="takeback_body">%1$s asks to take back a move. Allow it?</string>
 </resources>

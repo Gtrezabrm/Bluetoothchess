@@ -37,6 +37,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -874,12 +875,20 @@ fun GameScreen(
                         onClick = { confirmResign = true }, shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f).height(50.dp),
                     ) { Text(stringResource(R.string.resign)) }
+                    FilledTonalButton(
+                        onClick = vm::requestTakeback,
+                        enabled = !g.takebackPending && g.moves.isNotEmpty(),
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                    ) { Text(stringResource(R.string.takeback), maxLines = 1, fontSize = 13.sp) }
                     if (!g.local) {
                         FilledTonalButton(
                             onClick = vm::offerDraw, enabled = !g.drawPending,
                             shape = RoundedCornerShape(22.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier.weight(1f).height(50.dp),
-                        ) { Text(stringResource(R.string.offer_draw)) }
+                        ) { Text(stringResource(R.string.offer_draw), maxLines = 1, fontSize = 13.sp) }
                     }
                 }
             } else {
@@ -963,6 +972,16 @@ fun GameScreen(
             text = { Text(stringResource(R.string.draw_offered_body, oppName)) },
             confirmButton = { TextButton(onClick = { vm.answerDraw(true) }) { Text(stringResource(R.string.accept)) } },
             dismissButton = { TextButton(onClick = { vm.answerDraw(false) }) { Text(stringResource(R.string.decline)) } },
+        )
+    }
+
+    if (g.takebackOffered > 0 && !over) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.takeback_title)) },
+            text = { Text(stringResource(R.string.takeback_body, oppName)) },
+            confirmButton = { TextButton(onClick = { vm.answerTakeback(true) }) { Text(stringResource(R.string.accept)) } },
+            dismissButton = { TextButton(onClick = { vm.answerTakeback(false) }) { Text(stringResource(R.string.decline)) } },
         )
     }
 

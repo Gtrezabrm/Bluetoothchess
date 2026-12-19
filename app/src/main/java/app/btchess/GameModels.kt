@@ -47,6 +47,8 @@ data class GameUi(
     val rematchTheirs: Boolean = false,
     val opponentGone: Boolean = false,
     val moves: List<Int> = emptyList(),
+    val takebackPending: Boolean = false,
+    val takebackOffered: Int = 0, // plies the opponent asks to undo, 0 = none
     val clockMin: Int = 0,
     val whiteMs: Long = 0,
     val blackMs: Long = 0,

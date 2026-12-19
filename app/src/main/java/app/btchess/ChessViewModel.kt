@@ -29,6 +29,7 @@ import kotlin.random.Random
  *   MV|e2e4q     a move (UCI, optional promotion letter)
  *   RES          I resign
  *   DRW / DOK / DNO   draw offer / accept / decline
+ *   TKB|n|size / TOK|n|size / TNO   take back last n plies (size = moves played, for sync)
  *   RMT          I want a rematch (host starts it once both asked; colors swap)
  */
 class ChessViewModel(app: Application) : AndroidViewModel(app) {
@@ -333,6 +334,26 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 _game.update { it?.copy(drawPending = false) }
                 notify(R.string.draw_declined)
             }
+            "TKB" -> _game.value?.let { g ->
+                val f = arg.split("|")
+                val n = f.getOrNull(0)?.toIntOrNull() ?: 0
+                val size = f.getOrNull(1)?.toIntOrNull() ?: -1
+                if (g.over == null && n in 1..2 && size == g.moves.size && n <= size) {
+                    _game.value = g.copy(takebackOffered = n)
+                } else {
+                    send("TNO")
+                }
+            }
+            "TOK" -> _game.value?.let { g ->
+                val f = arg.split("|")
+                val n = f.getOrNull(0)?.toIntOrNull() ?: 0
+                val size = f.getOrNull(1)?.toIntOrNull() ?: -1
+                if (g.over == null && g.takebackPending && size == g.moves.size && n in 1..size) undo(n)
+            }
+            "TNO" -> {
+                _game.update { it?.copy(takebackPending = false) }
+                notify(R.string.takeback_declined)
+            }
             "RMT" -> {
                 _game.update { it?.copy(rematchTheirs = true) }
                 maybeRematch()
@@ -457,6 +478,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             board = nb, selected = -1, targets = emptySet(), lastMove = m,
             sans = g.sans + san, moves = g.moves + m, legal = nb.legal().toList(), over = end,
             pendingPromo = null, drawOffered = false, drawPending = false,
+            takebackPending = false, takebackOffered = 0,
             whiteMs = if (g.clockMin > 0) maxOf(baseW, 0) else 0, blackMs = if (g.clockMin > 0) maxOf(baseB, 0) else 0,
         )
         if (!remote) send("MV|" + Board.uci(m))
@@ -524,6 +546,62 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             send("DNO")
             _game.value = g.copy(drawOffered = false)
+        }
+    }
+
+    /** Takes back the last [n] plies (rebuilds the position by replaying what is left). */
+    private fun undo(n: Int) {
+        val g = _game.value ?: return
+        if (g.over != null || n < 1 || n > g.moves.size) return
+        val keep = g.moves.dropLast(n)
+        var b = Board.start()
+        keys = mutableListOf(b.key())
+        for (m in keep) {
+            b = b.make(m)
+            keys.add(b.key())
+        }
+        if (g.clockMin > 0) {
+            val t = now()
+            if (g.board.white) baseW -= t - turnStart else baseB -= t - turnStart
+            turnStart = t
+        }
+        _game.value = g.copy(
+            board = b, moves = keep, sans = g.sans.dropLast(n), lastMove = keep.lastOrNull() ?: -1,
+            legal = b.legal().toList(), selected = -1, targets = emptySet(), pendingPromo = null,
+            drawOffered = false, drawPending = false, takebackPending = false, takebackOffered = 0,
+        )
+        cueNow(Cue.ILLEGAL)
+    }
+
+    /** Ask to take back my last move (and the opponent's reply, if it has been played). */
+    fun requestTakeback() {
+        val g = _game.value ?: return
+        if (g.over != null || g.moves.isEmpty()) return
+        val myTurn = g.local || g.board.white == g.myWhite
+        val n = if (g.local) 1 else if (myTurn) 2 else 1
+        if (n > g.moves.size) {
+            notify(R.string.takeback_none)
+            return
+        }
+        if (g.local) {
+            undo(1)
+            return
+        }
+        if (g.takebackPending) return
+        _game.value = g.copy(takebackPending = true)
+        send("TKB|$n|${g.moves.size}")
+        notify(R.string.takeback_sent)
+    }
+
+    fun answerTakeback(accept: Boolean) {
+        val g = _game.value ?: return
+        val n = g.takebackOffered
+        if (accept && g.over == null && n in 1..g.moves.size) {
+            send("TOK|$n|${g.moves.size}")
+            undo(n)
+        } else {
+            send("TNO")
+            _game.value = g.copy(takebackOffered = 0)
         }
     }
 
