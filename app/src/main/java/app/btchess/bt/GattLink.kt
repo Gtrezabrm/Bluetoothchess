@@ -43,7 +43,7 @@ abstract class GattLink(override var remoteName: String = "") : Link {
                         remoteLost()
                         return@Thread
                     }
-                    if (!ack.tryAcquire(4, TimeUnit.SECONDS) || !lastOk) {
+                    if (!ack.tryAcquire(8, TimeUnit.SECONDS) || !lastOk) {
                         remoteLost()
                         return@Thread
                     }

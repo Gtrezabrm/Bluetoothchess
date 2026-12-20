@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bluetooth Chess</string>
-    <string name="tagline">Two phones, one board.\nPlay chess over Bluetooth — no internet needed.</string>
     <string name="your_name">Your name</string>
     <string name="create_game">Create game</string>
     <string name="join_game">Join game</string>
@@ -16,19 +15,10 @@
     <string name="join_hint">Nearby games appear here automatically. Just tap the one you want.</string>
     <string name="scanning">Looking for nearby games…</string>
     <string name="rescan">Search again</string>
-    <string name="paired">Paired</string>
-    <string name="pair_phone">Pair a phone</string>
     <string name="report">Scan report</string>
     <string name="share">Share</string>
     <string name="close">Close</string>
-    <string name="host_badge">Game</string>
-    <string name="phase_bonded">Checking paired phones…</string>
-    <string name="make_visible">Make visible</string>
     <string name="not_visible">Your phone is not visible to others. Tap “Make visible”.</string>
-    <string name="probing">Checking %1$s…</string>
-    <string name="show_all">All devices</string>
-    <string name="only_games">Games only</string>
-    <string name="no_host">No game found.\nAsk your friend to tap “Create game”, then search again.</string>
     <string name="no_devices">No games nearby yet.\nYour friend should tap “Create game” and stay close.</string>
     <string name="connecting">Connecting…</string>
 
@@ -97,11 +87,8 @@
     <string name="color_black">Black</string>
     <string name="color_random">Random</string>
     <string name="time_label">Time per player</string>
-    <string name="time_none">No limit</string>
     <string name="time_min">%1$d min</string>
-    <string name="opts_hint">Applies when you create the game</string>
     <string name="launcher_name" translatable="false">Bluetooth Chess</string>
-    <string name="review">Game review</string>
     <string name="review_title">Game review</string>
     <string name="review_running">Analysing the game…</string>
     <string name="accuracy">Accuracy</string>
@@ -120,5 +107,4 @@
     <string name="takeback_body">%1$s asks to take back a move. Allow it?</string>
     <string name="review_btn">Review</string>
     <string name="slow_link">Connection is slow… waiting for your opponent</string>
-    <string name="ornaments">Frames</string>
 </resources>

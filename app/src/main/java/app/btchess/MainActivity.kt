@@ -124,7 +124,6 @@ class MainActivity : AppCompatActivity() {
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC // volume keys control game sound
         setContent {
             BtChessTheme {
-              androidx.compose.runtime.CompositionLocalProvider(app.btchess.ui.LocalOrnaments provides vm.ui.collectAsStateWithLifecycle().value.ornaments) {
                 App(
                     vm = vm,
                     onCreate = {
@@ -141,7 +140,6 @@ class MainActivity : AppCompatActivity() {
                         }
                     },
                 )
-              }
             }
         }
     }

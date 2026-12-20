@@ -5,7 +5,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.drawBehind
 import kotlinx.coroutines.delay
 import androidx.compose.animation.core.Animatable
-import app.btchess.bt.ScanPhase
 import android.content.Intent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
@@ -359,7 +358,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(32.dp))
                     .background(Panel.copy(alpha = 0.72f))
                     .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(32.dp))
-                    .ornate(32.dp)
+                    .hairline(32.dp)
                     .padding(16.dp),
             ) {
             OutlinedTextField(
@@ -590,7 +589,7 @@ fun JoinScreen(
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth()
-                                    .ornate(26.dp)
+                                    .hairline(26.dp)
                                     .clip(RoundedCornerShape(26.dp))
                                     .clickable(enabled = !connecting) { onPick(p) },
                             ) {
@@ -760,7 +759,7 @@ private fun PlayerCard(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "pulse",
     )
-    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.ornate(26.dp)) {
+    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.hairline(26.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

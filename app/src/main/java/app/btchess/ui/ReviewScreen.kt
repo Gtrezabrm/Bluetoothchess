@@ -184,7 +184,7 @@ fun ReviewScreen(
 
 @Composable
 private fun AccuracyCard(name: String, acc: Double, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.ornate(22.dp)) {
+    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.hairline(22.dp)) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(name, color = Muted, maxLines = 1, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
             Text("%.0f%%".format(acc), color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)

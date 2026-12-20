@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">شطرنج بلوتوثی</string>
-    <string name="tagline">دو گوشی، یک صفحه‌ی شطرنج.\nبدون نیاز به اینترنت، با بلوتوث شطرنج بازی کنید.</string>
     <string name="your_name">نام شما</string>
     <string name="create_game">ساخت بازی</string>
     <string name="join_game">پیوستن به بازی</string>
@@ -16,19 +15,10 @@
     <string name="join_hint">بازی‌های اطراف خودکار اینجا نشان داده می‌شوند. فقط روی بازی موردنظر بزنید.</string>
     <string name="scanning">در حال جستجوی بازی‌های اطراف…</string>
     <string name="rescan">جستجوی دوباره</string>
-    <string name="paired">جفت‌شده</string>
-    <string name="pair_phone">جفت‌کردن گوشی</string>
     <string name="report">گزارش جستجو</string>
     <string name="share">اشتراک</string>
     <string name="close">بستن</string>
-    <string name="host_badge">بازی</string>
-    <string name="phase_bonded">بررسی گوشی‌های جفت‌شده…</string>
-    <string name="make_visible">قابل مشاهده کردن</string>
     <string name="not_visible">گوشی شما برای دیگران قابل مشاهده نیست. «قابل مشاهده کردن» را بزنید.</string>
-    <string name="probing">در حال بررسی %1$s…</string>
-    <string name="show_all">همه دستگاه‌ها</string>
-    <string name="only_games">فقط بازی‌ها</string>
-    <string name="no_host">بازی‌ای پیدا نشد.\nاز دوستتان بخواهید «ساخت بازی» را بزند و دوباره جستجو کنید.</string>
     <string name="no_devices">هنوز بازی‌ای در اطراف نیست.\nدوستتان باید «ساخت بازی» را بزند و نزدیک بماند.</string>
     <string name="connecting">در حال اتصال…</string>
 
@@ -97,10 +87,7 @@
     <string name="color_black">سیاه</string>
     <string name="color_random">تصادفی</string>
     <string name="time_label">زمان هر بازیکن</string>
-    <string name="time_none">بدون محدودیت</string>
     <string name="time_min">%1$d دقیقه</string>
-    <string name="opts_hint">هنگام ساخت بازی اعمال می‌شود</string>
-    <string name="review">بازبینی بازی</string>
     <string name="review_title">بازبینی بازی</string>
     <string name="review_running">در حال تحلیل بازی…</string>
     <string name="accuracy">دقت</string>
@@ -119,5 +106,4 @@
     <string name="takeback_body">%1$s می‌خواهد حرکتش را برگرداند. موافقید؟</string>
     <string name="review_btn">بازبینی</string>
     <string name="slow_link">ارتباط کند است… منتظر حریف</string>
-    <string name="ornaments">قاب‌ها</string>
 </resources>

@@ -62,6 +62,7 @@ class BleManager(context: Context) {
     @Volatile
     private var server: BluetoothGattServer? = null
     private var advCb: AdvertiseCallback? = null
+    @Volatile private var readvertise: (() -> Unit)? = null
     private var hostLink: HostLink? = null
     private var hostReady: CompletableDeferred<Link>? = null
     private var hostDevice: BluetoothDevice? = null
@@ -146,6 +147,7 @@ class BleManager(context: Context) {
                     hostStatus = "GATT service failed ($status)"
                     return
                 }
+                readvertise = { startAdvertising(adv, player) }
                 startAdvertising(adv, player)
             }
 
@@ -169,6 +171,7 @@ class BleManager(context: Context) {
                         link.remoteLost()
                     } else {
                         link.device = null // a guest dropped during setup: keep waiting for the next one
+                        readvertise?.invoke()
                         hostStatus = "Waiting for an opponent (visible nearby)"
                     }
                 }
@@ -242,12 +245,14 @@ class BleManager(context: Context) {
             .setIncludeDeviceName(false)
             .addManufacturerData(MFR_ID, nameBytes(player, 24))
             .build()
+        advCb?.let { try { adv.stopAdvertising(it) } catch (_: Exception) {} }
         val cb = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
                 hostStatus = "Waiting for an opponent (visible nearby)"
             }
 
             override fun onStartFailure(errorCode: Int) {
+                if (errorCode == ADVERTISE_FAILED_ALREADY_STARTED) return
                 hostStatus = "Advertising failed, code $errorCode"
                 hostReady?.completeExceptionally(IllegalStateException(hostStatus))
             }

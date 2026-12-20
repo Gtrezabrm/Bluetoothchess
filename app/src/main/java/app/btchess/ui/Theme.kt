@@ -92,12 +92,9 @@ fun BtChessTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Kept for source compatibility; no longer used for decoration. */
-val LocalOrnaments = androidx.compose.runtime.compositionLocalOf { true }
-
 /** Quiet card edge: a 1dp gold hairline plus a faint top highlight. Never overlaps content. */
 @Composable
-fun Modifier.ornate(radius: androidx.compose.ui.unit.Dp = 26.dp): Modifier = this.drawWithContent {
+fun Modifier.hairline(radius: androidx.compose.ui.unit.Dp = 26.dp): Modifier = this.drawWithContent {
     drawContent()
     val r = radius.toPx()
     val w = 1.dp.toPx()

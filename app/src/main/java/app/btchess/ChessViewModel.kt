@@ -8,10 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.btchess.bt.BleManager
 import app.btchess.bt.Link
-import app.btchess.bt.BtManager
 import app.btchess.bt.Peer
-import app.btchess.bt.ScanEvent
-import app.btchess.bt.ScanPhase
 import app.btchess.engine.Board
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -34,13 +31,11 @@ import kotlin.random.Random
  */
 class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("btchess", Context.MODE_PRIVATE)
-    private val bt = BtManager(app) // only used to undo an old adapter rename
     private val ble = BleManager(app)
 
     private val feedback = Feedback(app)
 
     init {
-        bt.restoreName() // in case the app was killed while hosting
     }
 
     private val _ui = MutableStateFlow(
@@ -48,7 +43,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             name = prefs.getString("name", null) ?: Build.MODEL.orEmpty().take(18),
             sound = prefs.getBoolean("sound", true),
             vibrate = prefs.getBoolean("vibrate", true),
-            ornaments = prefs.getBoolean("ornaments", true),
             colorPref = prefs.getInt("color", 2),
             minutes = prefs.getInt("minutes", 0),
         )
@@ -137,11 +131,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleOrnaments() {
-        val on = !_ui.value.ornaments
-        _ui.update { it.copy(ornaments = on) }
-        prefs.edit().putBoolean("ornaments", on).apply()
-    }
 
     fun toggleVibrate() {
         // (own preference, independent from sound)
@@ -197,7 +186,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update {
             it.copy(
                 screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = "",
-                phase = ScanPhase.SEARCH, probingName = "", connecting = false, notice = null,
+                connecting = false, notice = null,
             )
         }
         scanJob = viewModelScope.launch {
@@ -213,7 +202,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun connectTo(p: Peer) {
         scanJob?.cancel()
         scanJob = null
-        _ui.update { it.copy(connecting = true, phase = ScanPhase.IDLE, probingName = p.name) }
+        _ui.update { it.copy(connecting = true, probingName = p.name) }
         job = viewModelScope.launch {
             val l = ble.connect(p) { line -> _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) } }
             if (l == null) {
@@ -234,7 +223,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     fun goHome() {
         leaveLink()
         _game.value = null
-        _ui.update { it.copy(screen = Screen.HOME, connecting = false, phase = ScanPhase.IDLE) }
+        _ui.update { it.copy(screen = Screen.HOME, connecting = false) }
     }
 
     private fun leaveLink() {
@@ -292,9 +281,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 delay(8_000)
                 if (link === l && _game.value == null) {
-                    l.close()
-                    link = null
-                    _ui.update { it.copy(connecting = false, notice = R.string.connect_failed) }
+                    goJoin()
+                    _ui.update { it.copy(notice = R.string.connect_failed) }
                 }
             }
         }
@@ -451,7 +439,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             clockMin = minutes, whiteMs = minutes * 60_000L, blackMs = minutes * 60_000L,
         )
         startClock(minutes)
-        _ui.update { it.copy(screen = Screen.GAME, connecting = false, phase = ScanPhase.IDLE) }
+        _ui.update { it.copy(screen = Screen.GAME, connecting = false) }
     }
 
     fun onSquare(s: Int) {
