@@ -319,7 +319,7 @@ fun HomeScreen(
     minutes: Int,
     inc: Int,
     onColor: (Int) -> Unit,
-    onTime: (Int) -> Unit,
+    onTime: (Int, Int) -> Unit,
     onName: (String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
