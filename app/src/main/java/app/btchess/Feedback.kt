@@ -66,9 +66,6 @@ class GameHaptics(context: Context) {
             app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
 
-    // Not tied to the system "touch feedback" switch (many phones keep it off): the in-game chip decides.
-    private fun systemAllows(v: Vibrator): Boolean = v.hasVibrator()
-
     /** pulses: (startMs, lengthMs, amplitude 1..255) */
     private fun pattern(v: Vibrator, vararg p: Triple<Int, Int, Int>): VibrationEffect {
         val timings = ArrayList<Long>()
@@ -105,7 +102,8 @@ class GameHaptics(context: Context) {
     fun play(cue: Cue) {
         try {
             val v = vibrator ?: return
-            if (!systemAllows(v)) return
+            // not tied to the system "touch feedback" switch (often off): the in-game chip decides
+            if (!v.hasVibrator()) return
             val e = effect(v, cue)
             if (Build.VERSION.SDK_INT >= 33) {
                 v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))

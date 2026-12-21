@@ -20,17 +20,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 /**
  * Wire protocol (one UTF-8 line per message):
  *   HI|name      both sides, right after connecting
- *   START|1/0    host -> guest, 1 = host plays white
+ *   START|w|m|i  host -> guest: w = 1 if the host plays white, m minutes (0 = no clock), i increment seconds
  *   MV|e2e4q     a move (UCI, optional promotion letter)
  *   RES          I resign
  *   DRW / DOK / DNO   draw offer / accept / decline
  *   TKB|n|size / TOK|n|size / TNO   take back last n plies (size = moves played, for sync)
  *   RMT          I want a rematch (host starts it once both asked; colors swap)
+ *   TMO          my clock ran out
+ *   PING|n       heartbeat with the number of plies played; a peer that has fewer answers NEED
+ *   NEED / ALL|uci,uci,...   resend of the whole move list
+ *   CLK|w|b      host -> guest after a reconnect: remaining milliseconds
+ *   BYE          I left the game on purpose (do not try to reconnect)
  */
 class ChessViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("btchess", Context.MODE_PRIVATE)
@@ -148,7 +154,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 _review.update { it?.copy(done = d) }
                 me?.isActive != false
             }
-            _review.update { it?.copy(done = it.total, result = res) }
+            if (res != null && me?.isActive != false) _review.update { it?.copy(done = it.total, result = res) }
         }
     }
 
@@ -170,6 +176,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile
     private var lastRx = 0L
     private var opponentName = ""
+    private var hostScanName = "" // the (possibly shortened) name the host advertises
     private var keys = mutableListOf<String>()
 
     // ---------- home / lobby ----------
@@ -223,7 +230,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         if (ready == null) {
             val why = ble.hostStatus
             goHome()
-            _ui.update { it.copy(notice = R.string.host_failed, diag = listOf("host: $why")) }
+            android.util.Log.w("BtChess", "hosting failed: $why")
+            _ui.update { it.copy(notice = R.string.host_failed) }
             return
         }
         statusJob = viewModelScope.launch { // live status line on the waiting screen
@@ -246,10 +254,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-    }
-
-    fun onDiscoverableResult(granted: Boolean) {
-        if (!granted) notify(R.string.not_visible)
     }
 
     fun goJoin() {
@@ -275,11 +279,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
         scanJob = null
         _ui.update { it.copy(connecting = true, probingName = p.name) }
+        hostScanName = p.name
         job = viewModelScope.launch {
             val l = ble.connect(p) { line -> _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) } }
             if (l == null) {
-                _ui.update { it.copy(connecting = false, notice = R.string.connect_failed) }
                 goJoin() // back to the live list
+                _ui.update { it.copy(notice = R.string.connect_failed) }
             } else {
                 attach(l)
             }
@@ -314,6 +319,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         _review.value = null
         clockJob?.cancel()
         clockJob = null
+        // tell the opponent this is on purpose, so their phone does not sit waiting for us
+        if (_game.value?.local == false) link?.sendNow("BYE")
         link?.close()
         link = null
         ble.shutdownHost()
@@ -347,6 +354,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             onLine = { line -> viewModelScope.launch { onLine(line) } },
             onClosed = { viewModelScope.launch { onClosed(l) } },
         )
+        if (link !== l) return // the peer already left while the first lines were processed
         send("HI|" + _ui.value.name)
         if (_game.value?.paused == true) {
             resumeGame()
@@ -410,29 +418,41 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         )
         job?.cancel()
         scanJob?.cancel()
-        val name = opponentName
-        if (isHost) {
-            val ready = ble.startHost(_ui.value.name) ?: return
-            job = viewModelScope.launch {
-                val l = try { ready.await() } catch (e: Exception) { null }
-                if (l != null) attach(l)
+        job = viewModelScope.launch { if (isHost) waitForGuest() else findHost() }
+    }
+
+    /** Stays visible until the opponent is back; survives Bluetooth being switched off and on. */
+    private suspend fun waitForGuest() {
+        while (_game.value?.paused == true) {
+            val ready = if (ble.isEnabled) ble.startHost(_ui.value.name) else null
+            if (ready == null) {
+                delay(2_000)
+                continue
             }
-        } else {
-            job = viewModelScope.launch {
-                while (_game.value?.paused == true) {
-                    val peer = kotlinx.coroutines.withTimeoutOrNull(15_000) {
-                        ble.scan(log = {}, note = {}).map { list -> list.firstOrNull { it.name == name } }.filterNotNull().first()
-                    }
-                    if (peer != null) {
-                        val l = ble.connect(peer) {}
-                        if (l != null) {
-                            attach(l)
-                            return@launch
-                        }
-                    }
-                    delay(1_500)
-                }
+            while (!ready.isCompleted && ble.isEnabled) delay(1_000)
+            val l = if (ready.isCompleted) runCatching { ready.await() }.getOrNull() else null
+            if (l != null) {
+                attach(l)
+                return
             }
+            ble.shutdownHost()
+            delay(2_000)
+        }
+    }
+
+    private suspend fun findHost() {
+        while (_game.value?.paused == true) {
+            val peer = withTimeoutOrNull(15_000) {
+                ble.scan(log = {}, note = {})
+                    .map { list -> list.firstOrNull { it.name == hostScanName } }
+                    .filterNotNull().first()
+            }
+            val l = peer?.let { ble.connect(it) {} }
+            if (l != null) {
+                attach(l)
+                return
+            }
+            delay(1_500)
         }
     }
 
@@ -456,6 +476,19 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         _game.value = g.copy(paused = false, over = GameEnd(EndKind.DISCONNECT, null))
     }
 
+    private fun opponentLeft() {
+        beat?.cancel()
+        watch?.cancel()
+        link?.close()
+        link = null
+        val g = _game.value ?: return goJoin()
+        val end = g.over ?: GameEnd(EndKind.DISCONNECT, null)
+        _game.value = g.copy(
+            over = end, opponentGone = true, slowLink = false, selected = -1, targets = emptySet(),
+            pendingPromo = null, drawOffered = false, drawPending = false, takebackOffered = 0,
+        )
+    }
+
     private fun onLine(line: String) {
         lastRx = android.os.SystemClock.elapsedRealtime()
         _game.value?.takeIf { it.slowLink }?.let { _game.value = it.copy(slowLink = false) }
@@ -463,9 +496,18 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val arg = parts.getOrNull(1).orEmpty()
         when (parts[0]) {
             "HI" -> {
-                if (arg.isNotBlank()) opponentName = arg.take(24)
+                val g = _game.value
+                val name = arg.take(24)
+                if (isHost && g != null && !g.local && g.over == null && g.opponent.isNotBlank() && name != g.opponent) {
+                    // somebody else joined while we waited for our opponent: drop them, keep waiting
+                    link?.close()
+                    pauseForReconnect(g)
+                    return
+                }
+                if (name.isNotBlank()) opponentName = name
                 _game.update { it?.copy(opponent = opponentName) }
             }
+            "BYE" -> opponentLeft()
             "START" -> if (!isHost) {
                 val f = arg.split("|")
                 val min = (f.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, 180)
@@ -584,6 +626,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun beginGame(myWhite: Boolean, local: Boolean, minutes: Int = 0, inc: Int = 0) {
         gameSerial++
+        reviewJob?.cancel()
         val b = Board.start()
         keys = mutableListOf(b.key())
         _game.value = GameUi(

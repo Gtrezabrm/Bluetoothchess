@@ -75,9 +75,11 @@ object History {
             Tally(n, rs.count { it.mine() == 1 }, rs.count { it.mine() == 0 }, rs.count { it.mine() == -1 })
         }.sortedByDescending { it.total }
 
+    private fun tag(name: String) = name.replace('"', '\'').replace('\\', '/').ifBlank { "Player" }
+
     fun pgn(r: GameRecord, myName: String): String {
-        val me = myName.ifBlank { "Player" }
-        val opp = r.opponent.ifBlank { "Player" }
+        val me = tag(myName)
+        val opp = tag(r.opponent)
         val white = if (r.local) "White" else if (r.myWhite) me else opp
         val black = if (r.local) "Black" else if (r.myWhite) opp else me
         val date = SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date(r.time))

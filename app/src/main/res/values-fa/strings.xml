@@ -18,7 +18,6 @@
     <string name="report">گزارش جستجو</string>
     <string name="share">اشتراک</string>
     <string name="close">بستن</string>
-    <string name="not_visible">گوشی شما برای دیگران قابل مشاهده نیست. «قابل مشاهده کردن» را بزنید.</string>
     <string name="no_devices">هنوز بازی‌ای در اطراف نیست.\nدوستتان باید «ساخت بازی» را بزند و نزدیک بماند.</string>
     <string name="connecting">در حال اتصال…</string>
 
@@ -87,7 +86,6 @@
     <string name="color_black">سیاه</string>
     <string name="color_random">تصادفی</string>
     <string name="time_label">زمان (دقیقه + ثانیهٔ افزوده)</string>
-    <string name="time_min">%1$d دقیقه</string>
     <string name="review_title">بازبینی بازی</string>
     <string name="review_running">در حال تحلیل بازی…</string>
     <string name="accuracy">دقت</string>
@@ -110,7 +108,6 @@
     <string name="history_title">تاریخچه</string>
     <string name="stats_title">نتیجه با دوستان</string>
     <string name="history_empty">بازی‌های تمام‌شده اینجا نشان داده می‌شوند.</string>
-    <string name="share_pgn">اشتراک PGN</string>
     <string name="rotate">چرخش</string>
     <string name="reconnect_title">اتصال قطع شد</string>
     <string name="reconnect_body">در حال پیدا کردن دوبارهٔ حریف. بازی و ساعت‌ها متوقف است. دو گوشی را نزدیک هم نگه دار و بلوتوث را روشن بگذار.</string>
@@ -120,4 +117,5 @@
     <string name="lost_n">باخت</string>
     <string name="one_phone">یک گوشی</string>
     <string name="unfinished">نیمه‌کاره</string>
+    <string name="moves_n">%1$d حرکت</string>
 </resources>

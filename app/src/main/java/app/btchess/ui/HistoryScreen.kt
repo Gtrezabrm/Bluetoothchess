@@ -44,7 +44,7 @@ fun HistoryScreen(
     val tallies = History.tallies(history)
     val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
     Box(Modifier.fillMaxSize()) {
-        CheckerBackdrop()
+        AppBackdrop()
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
@@ -96,7 +96,7 @@ fun HistoryScreen(
                         Column(Modifier.weight(1f)) {
                             Text(r.opponent.ifBlank { stringResource(R.string.one_phone) }, color = Ink, maxLines = 1, fontWeight = FontWeight.SemiBold)
                             Text(
-                                fmt.format(Date(r.time)) + " · " + (r.moves.size + 1) / 2 +
+                                fmt.format(Date(r.time)) + " · " + stringResource(R.string.moves_n, (r.moves.size + 1) / 2) +
                                     (if (r.minutes > 0) " · ${r.minutes}+${r.inc}" else ""),
                                 color = Muted, style = MaterialTheme.typography.labelMedium,
                             )

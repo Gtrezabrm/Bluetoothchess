@@ -18,7 +18,6 @@
     <string name="report">Scan report</string>
     <string name="share">Share</string>
     <string name="close">Close</string>
-    <string name="not_visible">Your phone is not visible to others. Tap “Make visible”.</string>
     <string name="no_devices">No games nearby yet.\nYour friend should tap “Create game” and stay close.</string>
     <string name="connecting">Connecting…</string>
 
@@ -87,7 +86,6 @@
     <string name="color_black">Black</string>
     <string name="color_random">Random</string>
     <string name="time_label">Time (min + sec added per move)</string>
-    <string name="time_min">%1$d min</string>
     <string name="launcher_name" translatable="false">Bluetooth Chess</string>
     <string name="review_title">Game review</string>
     <string name="review_running">Analysing the game…</string>
@@ -111,7 +109,6 @@
     <string name="history_title">History</string>
     <string name="stats_title">Results vs. friends</string>
     <string name="history_empty">Finished games will show up here.</string>
-    <string name="share_pgn">Share PGN</string>
     <string name="rotate">Rotate</string>
     <string name="reconnect_title">Connection lost</string>
     <string name="reconnect_body">Trying to find your opponent again. The game and the clocks are paused. Keep both phones close and Bluetooth on.</string>
@@ -121,4 +118,5 @@
     <string name="lost_n">L</string>
     <string name="one_phone">One phone</string>
     <string name="unfinished">Unfinished</string>
+    <string name="moves_n">Moves: %1$d</string>
 </resources>

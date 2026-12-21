@@ -25,6 +25,7 @@ abstract class GattLink(override var remoteName: String = "") : Link {
     var chunkSize = 20
 
     private val queue = LinkedBlockingQueue<ByteArray>()
+    private val pending = java.util.concurrent.atomic.AtomicInteger() // lines queued or being written
     private val ack = Semaphore(0)
 
     @Volatile
@@ -49,6 +50,7 @@ abstract class GattLink(override var remoteName: String = "") : Link {
                     }
                     off += n
                 }
+                pending.decrementAndGet()
             }
         } catch (_: InterruptedException) {
         } catch (_: Exception) {
@@ -104,7 +106,19 @@ abstract class GattLink(override var remoteName: String = "") : Link {
     }
 
     override fun send(line: String) {
-        if (!closed) queue.put((line + "\n").toByteArray(Charsets.UTF_8))
+        if (closed) return
+        pending.incrementAndGet()
+        queue.put((line + "\n").toByteArray(Charsets.UTF_8))
+    }
+
+    override fun sendNow(line: String) {
+        send(line)
+        val deadline = System.nanoTime() + 600_000_000L
+        try {
+            while (!closed && writer.isAlive && pending.get() > 0 && System.nanoTime() < deadline) Thread.sleep(15)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     override fun close() {

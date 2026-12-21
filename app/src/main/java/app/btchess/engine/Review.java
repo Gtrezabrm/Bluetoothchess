@@ -114,7 +114,7 @@ public final class Review {
     }
 
     /** Returns {score for side to move, best move or -1}. */
-    public static int[] best(Board b) {
+    public static synchronized int[] best(Board b) {
         List<Integer> ms = b.legal();
         if (ms.isEmpty()) return new int[]{b.inCheck() ? -MATE : 0, -1};
         int bestMove = ms.get(0), bestScore = 0;

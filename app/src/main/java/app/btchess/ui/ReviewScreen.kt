@@ -89,7 +89,7 @@ fun ReviewScreen(
         sans = rv.sans.take(sel),
     )
     Box(Modifier.fillMaxSize()) {
-        CheckerBackdrop()
+        AppBackdrop()
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

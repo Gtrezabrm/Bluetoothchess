@@ -1,31 +1,28 @@
 # Bluetooth Chess · شطرنج بلوتوث
 
-Two-player chess between two Android phones over classic Bluetooth (RFCOMM) — no internet needed.
+Two-player chess between two Android phones over Bluetooth Low Energy — no internet and no pairing.
 A modern rebuild of the old "Bluetooth Chess" idea: enter a name, then **Create game** or **Join game**.
 
 ## Features
-- Host / join flow over Bluetooth; the joining phone discovers the host automatically (no manual pairing needed)
-- Full chess rules: castling, en passant, promotion, check, checkmate, stalemate, 50-move rule, threefold repetition, insufficient material
-- Resign, draw offers, rematch (colors swap), move list in algebraic notation, captured pieces
-- Material 3 dark UI, English + Persian (RTL) strings, board stays left-to-right
-- Pass-and-play mode on one phone
-- Rules engine verified with standard perft counts (see `app/src/test/.../PerftTest.java`)
+- One phone hosts, the other sees it by player name and joins
+- Full rules: castling, en passant, promotion, checkmate, stalemate, 50 moves, repetition, insufficient material
+- Clocks with increment, take back, draw offer, resign, rematch with swapped colours
+- Reconnects and resumes the game after a dropped link
+- Game review (accuracy, move classes, evaluation graph), history with PGN sharing and results per opponent
+- Pass-and-play on one phone, English and Persian
+- Rules engine verified with perft counts
 
 ## Build
-Push to GitHub: the **Build APK** workflow runs the engine tests and uploads the debug APK as an artifact.
-Locally: open in Android Studio (Koala+) or run `gradle assembleDebug` (Gradle 8.9, JDK 17).
-
-## Using it
-1. Both phones: install, allow the Bluetooth permissions, turn Bluetooth on.
-2. Phone A: enter a name → **Create game** (accept the "make discoverable" prompt).
-3. Phone B: enter a name → **Join game** → tap phone A in the list.
-4. The host's color is random. Back on the home screen after the game, or tap **Rematch**.
+Every push runs the tests and builds the APKs; pushes to `main` publish
+[BluetoothChess.apk](../../releases/download/latest/BluetoothChess.apk).
+Locally: Android Studio, or `gradle assembleDebug` (Gradle 8.9, JDK 17).
 
 ## Protocol (one line per message)
-`HI|name`, `START|1/0`, `MV|e2e4q`, `RES`, `DRW`, `DOK`, `DNO`, `RMT`.
+`HI|name`, `START|hostWhite|minutes|increment`, `MV|e2e4q`, `RES`, `DRW`, `DOK`, `DNO`,
+`TKB|n|size`, `TOK|n|size`, `TNO`, `RMT`, `TMO`, `PING|plies`, `NEED`, `ALL|uci,...`, `CLK|white|black`, `BYE`.
 
 ## Layout
-- `engine/Board.java` – rules engine (plain Java)
-- `bt/` – RFCOMM host/join/discovery and the line link
-- `ChessViewModel.kt` – game + connection state
+- `engine/` – rules (`Board`) and the light analyser used by game review (`Review`)
+- `bt/` – BLE host, scan, connect and the line link
+- `ChessViewModel.kt` – game and connection state; `History.kt` – saved games and PGN
 - `ui/` – Compose screens and the board

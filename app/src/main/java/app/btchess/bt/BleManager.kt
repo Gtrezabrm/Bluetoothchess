@@ -47,6 +47,8 @@ class BleManager(context: Context) {
     private val mgr = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private val adapter get() = mgr?.adapter
 
+    val isEnabled: Boolean get() = adapter?.isEnabled == true
+
     companion object {
         val SERVICE: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b11")
         val RX: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b12") // guest -> host (write)
@@ -65,8 +67,7 @@ class BleManager(context: Context) {
     @Volatile private var readvertise: (() -> Unit)? = null
     private var hostLink: HostLink? = null
     private var hostReady: CompletableDeferred<Link>? = null
-    private var hostDevice: BluetoothDevice? = null
-    private var hostNote = ""
+    @Volatile private var hostDevice: BluetoothDevice? = null
 
     @Volatile
     var hostStatus = ""
@@ -141,6 +142,7 @@ class BleManager(context: Context) {
         svc.addCharacteristic(rx)
         svc.addCharacteristic(tx)
 
+        val chunks = java.util.concurrent.ConcurrentHashMap<String, Int>() // MTU payload per connected device
         val cb = object : BluetoothGattServerCallback() {
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -151,57 +153,55 @@ class BleManager(context: Context) {
                 startAdvertising(adv, player)
             }
 
+            // Android also reports unrelated devices here (a watch, earbuds), so nobody is
+            // treated as the opponent until it subscribes to our characteristic.
             override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    if (hostDevice == null) {
-                        hostDevice = device
-                        link.device = device
-                        hostStatus = "A phone connected, setting up…"
-                    } else if (hostDevice?.address != device.address) {
-                        try {
-                            server?.cancelConnection(device)
-                        } catch (_: Exception) {
-                        }
-                    }
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED &&
-                    hostDevice?.address == device.address
-                ) {
+                if (newState != BluetoothProfile.STATE_DISCONNECTED) return
+                chunks.remove(device.address)
+                if (hostDevice?.address == device.address) {
                     hostDevice = null
-                    if (ready.isCompleted) {
-                        link.remoteLost()
-                    } else {
-                        link.device = null // a guest dropped during setup: keep waiting for the next one
-                        readvertise?.invoke()
-                        hostStatus = "Waiting for an opponent (visible nearby)"
-                    }
+                    link.remoteLost()
+                } else if (!ready.isCompleted) {
+                    readvertise?.invoke() // a guest dropped during setup: keep waiting for the next one
                 }
             }
 
             override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
-                link.chunkSize = (mtu - 3).coerceIn(20, 180)
+                val size = (mtu - 3).coerceIn(20, 180)
+                chunks[device.address] = size
+                if (hostDevice?.address == device.address) link.chunkSize = size
             }
 
             override fun onCharacteristicWriteRequest(
                 device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic,
                 preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
             ) {
-                if (characteristic.uuid == RX && value != null) link.feed(value)
-                if (responseNeeded) {
-                    try { server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value) } catch (_: SecurityException) { }
-                }
+                val ours = device.address == hostDevice?.address
+                if (ours && characteristic.uuid == RX && value != null) link.feed(value)
+                if (responseNeeded) respond(device, requestId, ours, offset, value)
             }
 
             override fun onDescriptorWriteRequest(
                 device: BluetoothDevice, requestId: Int, descriptor: BluetoothGattDescriptor,
                 preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
             ) {
-                if (responseNeeded) {
-                    try { server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value) } catch (_: SecurityException) { }
-                }
-                if (descriptor.uuid == CCCD && device.address == hostDevice?.address && value != null && value.isNotEmpty() && value[0].toInt() != 0) {
+                val free = hostDevice == null || hostDevice?.address == device.address
+                if (responseNeeded) respond(device, requestId, free, offset, value)
+                if (free && descriptor.uuid == CCCD && value != null && value.isNotEmpty() && value[0].toInt() != 0) {
+                    hostDevice = device
+                    link.device = device
+                    chunks[device.address]?.let { link.chunkSize = it }
                     stopAdvertising()
                     hostStatus = "Opponent connected"
                     ready.complete(link)
+                }
+            }
+
+            private fun respond(device: BluetoothDevice, requestId: Int, ok: Boolean, offset: Int, value: ByteArray?) {
+                val code = if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE
+                try {
+                    server?.sendResponse(device, requestId, code, offset, value)
+                } catch (_: SecurityException) {
                 }
             }
 
@@ -278,6 +278,8 @@ class BleManager(context: Context) {
     fun shutdownHost() {
         stopAdvertising()
         try {
+            // closing the server alone can leave the radio link up, so the guest would not notice
+            hostDevice?.let { server?.cancelConnection(it) }
             server?.close()
         } catch (_: Exception) {
         }
@@ -285,12 +287,6 @@ class BleManager(context: Context) {
         hostDevice = null
         hostLink = null
         hostReady = null
-    }
-
-    /** Cancels waiting; an already established link keeps its server. */
-    fun stopWaiting() {
-        stopAdvertising()
-        if (hostReady?.isCompleted != true) shutdownHost()
     }
 
     // ============================================================ guest: scan
@@ -321,12 +317,15 @@ class BleManager(context: Context) {
                 val raw = rec?.getManufacturerSpecificData(MFR_ID)
                 val name = raw?.toString(Charsets.UTF_8)?.trim().orEmpty()
                     .ifEmpty { r.device.address.takeLast(5) }
-                val p = Peer(name, r.device.address, false, r.device, host = true, rssi = r.rssi)
-                synchronized(seen) {
-                    if (seen[p.address] == null) log("found $name ${p.address} ${r.rssi} dBm")
+                val p = Peer(name, r.device.address, r.device, r.rssi)
+                val isNew = synchronized(seen) {
+                    val new = seen[p.address] == null
+                    if (new) log("found $name ${p.address} ${r.rssi} dBm")
                     seen[p.address] = Seen(p, System.currentTimeMillis())
+                    new
                 }
-                publish()
+                // results arrive many times a second: redraw at once only for a new host
+                if (isNew) publish()
             }
 
             override fun onScanFailed(errorCode: Int) {
