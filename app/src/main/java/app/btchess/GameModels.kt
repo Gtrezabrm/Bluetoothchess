@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import app.btchess.bt.Peer
 import app.btchess.engine.Board
 
-enum class Screen { HOME, HOST_WAIT, JOIN, GAME, REVIEW }
+enum class Screen { HOME, HOST_WAIT, JOIN, GAME, REVIEW, HISTORY }
 
 data class UiState(
     val screen: Screen = Screen.HOME,
@@ -18,6 +18,8 @@ data class UiState(
     val vibrate: Boolean = true,
     val colorPref: Int = 2, // 0 white, 1 black, 2 random
     val minutes: Int = 0, // 0 = no clock
+    val inc: Int = 0, // seconds added after each move
+    val history: List<GameRecord> = emptyList(),
     val connecting: Boolean = false,
     @StringRes val notice: Int? = null,
 )
@@ -49,6 +51,9 @@ data class GameUi(
     val takebackPending: Boolean = false,
     val takebackOffered: Int = 0, // plies the opponent asks to undo, 0 = none
     val clockMin: Int = 0,
+    val incSec: Int = 0,
+    val paused: Boolean = false, // link lost, waiting to reconnect
+    val autoFlip: Boolean = true, // one-phone games: board turns to the side to move
     val whiteMs: Long = 0,
     val blackMs: Long = 0,
 )
@@ -61,4 +66,6 @@ data class ReviewState(
     val moves: List<Int>,
     val sans: List<String>,
     val selected: Int,
+    val whiteName: String = "",
+    val blackName: String = "",
 )

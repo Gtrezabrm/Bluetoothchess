@@ -317,12 +317,14 @@ fun HomeScreen(
     name: String,
     color: Int,
     minutes: Int,
+    inc: Int,
     onColor: (Int) -> Unit,
-    onMinutes: (Int) -> Unit,
+    onTime: (Int) -> Unit,
     onName: (String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onLocal: () -> Unit,
+    onHistory: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         CheckerBackdrop(animated = true)
@@ -382,12 +384,12 @@ fun HomeScreen(
                 onSelect = { onColor(when (it) { 0 -> 0; 1 -> 2; else -> 1 }) },
             )
             Spacer(Modifier.height(10.dp))
-            val times = listOf(0, 3, 5, 10)
+            val times = listOf(0 to 0, 1 to 0, 3 to 0, 3 to 2, 5 to 0, 10 to 0, 10 to 5)
             OptionRow(
                 label = stringResource(R.string.time_label),
-                items = times.map { m -> "" to (if (m == 0) "\u221E" else stringResource(R.string.time_min, m)) },
-                selected = times.indexOf(minutes).coerceAtLeast(0),
-                onSelect = { onMinutes(times[it]) },
+                items = times.map { (m, i) -> "" to (if (m == 0) "\u221E" else if (i == 0) "$m" else "$m+$i") },
+                selected = times.indexOf(minutes to inc).coerceAtLeast(0),
+                onSelect = { onTime(times[it].first, times[it].second) },
             )
             Spacer(Modifier.height(14.dp))
             val createSrc = remember { MutableInteractionSource() }
@@ -420,7 +422,10 @@ fun HomeScreen(
             }
             }
             Spacer(Modifier.height(2.dp))
-            TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
+                TextButton(onClick = onHistory, modifier = Modifier.enter(4)) { Text(stringResource(R.string.history_btn)) }
+            }
         }
     }
 }
@@ -882,11 +887,11 @@ fun GameScreen(
     var showOver by remember(g.over) { mutableStateOf(true) }
     var confirmResign by remember { mutableStateOf(false) }
     val b = g.board
-    val oppWhite = if (g.local) false else !g.myWhite
-    val flipped = !g.local && !g.myWhite
-    val oppName = if (g.local) stringResource(R.string.black)
+    val flipped = if (g.local) g.autoFlip && !g.board.white else !g.myWhite
+    val oppWhite = flipped
+    val oppName = if (g.local) stringResource(if (oppWhite) R.string.white else R.string.black)
     else g.opponent.ifBlank { stringResource(R.string.opponent) }
-    val meName = if (g.local) stringResource(R.string.white) else myName
+    val meName = if (g.local) stringResource(if (oppWhite) R.string.black else R.string.white) else myName
     val check = b.inCheck()
     val over = g.over != null
     // material the opponent has captured minus what I captured (positive = opponent ahead)
@@ -902,6 +907,11 @@ fun GameScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (g.local) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ToggleChip("\u21BB", stringResource(R.string.rotate), g.autoFlip, vm::toggleFlip)
+                }
+            }
             if (!g.local) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     ToggleChip(if (sound) "\uD83D\uDD0A" else "\uD83D\uDD07", stringResource(R.string.sound), sound, vm::toggleSound)
@@ -992,6 +1002,20 @@ fun GameScreen(
         }
     }
 
+    if (g.paused) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.reconnect_title)) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.reconnect_body))
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::endReconnect) { Text(stringResource(R.string.end_game)) } },
+        )
+    }
     if (confirmResign) {
         AlertDialog(
             onDismissRequest = { confirmResign = false },

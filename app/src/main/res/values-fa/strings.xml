@@ -86,7 +86,7 @@
     <string name="color_white">سفید</string>
     <string name="color_black">سیاه</string>
     <string name="color_random">تصادفی</string>
-    <string name="time_label">زمان هر بازیکن</string>
+    <string name="time_label">زمان (دقیقه + ثانیهٔ افزوده)</string>
     <string name="time_min">%1$d دقیقه</string>
     <string name="review_title">بازبینی بازی</string>
     <string name="review_running">در حال تحلیل بازی…</string>
@@ -106,4 +106,18 @@
     <string name="takeback_body">%1$s می‌خواهد حرکتش را برگرداند. موافقید؟</string>
     <string name="review_btn">بازبینی</string>
     <string name="slow_link">ارتباط کند است… منتظر حریف</string>
+    <string name="history_btn">تاریخچهٔ بازی‌ها</string>
+    <string name="history_title">تاریخچه</string>
+    <string name="stats_title">نتیجه با دوستان</string>
+    <string name="history_empty">بازی‌های تمام‌شده اینجا نشان داده می‌شوند.</string>
+    <string name="share_pgn">اشتراک PGN</string>
+    <string name="rotate">چرخش</string>
+    <string name="reconnect_title">اتصال قطع شد</string>
+    <string name="reconnect_body">در حال پیدا کردن دوبارهٔ حریف. بازی و ساعت‌ها متوقف است. دو گوشی را نزدیک هم نگه دار و بلوتوث را روشن بگذار.</string>
+    <string name="end_game">پایان بازی</string>
+    <string name="won_n">برد</string>
+    <string name="draw_n">مساوی</string>
+    <string name="lost_n">باخت</string>
+    <string name="one_phone">یک گوشی</string>
+    <string name="unfinished">نیمه‌کاره</string>
 </resources>

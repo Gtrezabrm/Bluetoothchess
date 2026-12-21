@@ -86,7 +86,7 @@
     <string name="color_white">White</string>
     <string name="color_black">Black</string>
     <string name="color_random">Random</string>
-    <string name="time_label">Time per player</string>
+    <string name="time_label">Time (min + sec added per move)</string>
     <string name="time_min">%1$d min</string>
     <string name="launcher_name" translatable="false">Bluetooth Chess</string>
     <string name="review_title">Game review</string>
@@ -107,4 +107,18 @@
     <string name="takeback_body">%1$s asks to take back a move. Allow it?</string>
     <string name="review_btn">Review</string>
     <string name="slow_link">Connection is slow… waiting for your opponent</string>
+    <string name="history_btn">Game history</string>
+    <string name="history_title">History</string>
+    <string name="stats_title">Results vs. friends</string>
+    <string name="history_empty">Finished games will show up here.</string>
+    <string name="share_pgn">Share PGN</string>
+    <string name="rotate">Rotate</string>
+    <string name="reconnect_title">Connection lost</string>
+    <string name="reconnect_body">Trying to find your opponent again. The game and the clocks are paused. Keep both phones close and Bluetooth on.</string>
+    <string name="end_game">End game</string>
+    <string name="won_n">W</string>
+    <string name="draw_n">D</string>
+    <string name="lost_n">L</string>
+    <string name="one_phone">One phone</string>
+    <string name="unfinished">Unfinished</string>
 </resources>

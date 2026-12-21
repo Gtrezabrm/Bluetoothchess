@@ -46,6 +46,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.btchess.ui.BtChessTheme
 import app.btchess.ui.GameScreen
+import app.btchess.ui.HistoryScreen
 import app.btchess.ui.HomeScreen
 import app.btchess.ui.HostWaitScreen
 import app.btchess.ui.JoinScreen
@@ -190,8 +191,10 @@ private fun App(
                     name = ui.name,
                     color = ui.colorPref,
                     minutes = ui.minutes,
+                    inc = ui.inc,
                     onColor = vm::setColorPref,
-                    onMinutes = vm::setMinutes,
+                    onTime = vm::setTimeControl,
+                    onHistory = vm::openHistory,
                     onName = vm::setName,
                     onCreate = onCreate,
                     onJoin = onJoin,
@@ -214,12 +217,13 @@ private fun App(
                 Screen.REVIEW -> review?.let { rv ->
                     ReviewScreen(
                         rv = rv,
-                        whiteName = if (game?.myWhite != false || game?.local == true) ui.name else (game?.opponent ?: ""),
-                        blackName = if (game?.myWhite == false && game?.local != true) ui.name else (game?.opponent ?: ""),
+                        whiteName = rv.whiteName.ifBlank { stringResource(R.string.white) },
+                        blackName = rv.blackName.ifBlank { stringResource(R.string.black) },
                         onSelect = vm::reviewSelect,
                         onBack = vm::closeReview,
                     )
                 }
+                Screen.HISTORY -> HistoryScreen(ui.history, ui.name, vm::openRecord, vm::goHome)
                 Screen.GAME -> game?.let { GameScreen(vm, it, ui.name, ui.sound, ui.vibrate, onHome = vm::goHome) }
             }
         }
