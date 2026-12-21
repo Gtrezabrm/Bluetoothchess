@@ -156,7 +156,11 @@ class BleManager(context: Context) {
             // Android also reports unrelated devices here (a watch, earbuds), so nobody is
             // treated as the opponent until it subscribes to our characteristic.
             override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-                if (newState != BluetoothProfile.STATE_DISCONNECTED) return
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    // a connection stops advertising; stay visible until somebody actually subscribes
+                    if (!ready.isCompleted) readvertise?.invoke()
+                    return
+                }
                 chunks.remove(device.address)
                 if (hostDevice?.address == device.address) {
                     hostDevice = null

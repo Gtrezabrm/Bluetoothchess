@@ -357,7 +357,11 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         if (link !== l) return // the peer already left while the first lines were processed
         send("HI|" + _ui.value.name)
         if (_game.value?.paused == true) {
-            resumeGame()
+            // resume only when the right opponent says HI; drop whoever stays silent
+            viewModelScope.launch {
+                delay(6_000)
+                if (link === l && _game.value?.paused == true) searchAgain()
+            }
             return
         }
         if (!isHost) {
@@ -391,6 +395,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         if (l !== link) return
         val g = _game.value
         if (g == null) {
+            link = null
             _ui.update { it.copy(connecting = false, screen = Screen.HOME, notice = R.string.connect_failed) }
         } else if (g.over == null) {
             if (g.local) return
@@ -416,6 +421,12 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             paused = true, slowLink = false, selected = -1, targets = emptySet(), pendingPromo = null,
             drawOffered = false, drawPending = false, takebackPending = false, takebackOffered = 0,
         )
+        searchAgain()
+    }
+
+    private fun searchAgain() {
+        link?.close()
+        link = null
         job?.cancel()
         scanJob?.cancel()
         job = viewModelScope.launch { if (isHost) waitForGuest() else findHost() }
@@ -498,14 +509,13 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             "HI" -> {
                 val g = _game.value
                 val name = arg.take(24)
-                if (isHost && g != null && !g.local && g.over == null && g.opponent.isNotBlank() && name != g.opponent) {
-                    // somebody else joined while we waited for our opponent: drop them, keep waiting
-                    link?.close()
-                    pauseForReconnect(g)
+                if (g?.paused == true && g.opponent.isNotBlank() && name != g.opponent) {
+                    searchAgain() // somebody else joined while we waited for our opponent
                     return
                 }
                 if (name.isNotBlank()) opponentName = name
                 _game.update { it?.copy(opponent = opponentName) }
+                if (g?.paused == true) resumeGame()
             }
             "BYE" -> opponentLeft()
             "START" -> if (!isHost) {
