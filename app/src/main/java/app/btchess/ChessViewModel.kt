@@ -253,7 +253,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     /** The player gives up waiting for the opponent to come back. */
     fun endReconnect() {
-        session.stopSearching()
+        if (games.current?.paused != true) return // they came back just now
+        session.leave(farewell = Msg.Bye) // a link may already be attached but not yet greeted
         games.giveUp()
     }
 

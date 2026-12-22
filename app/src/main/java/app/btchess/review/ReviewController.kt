@@ -33,14 +33,14 @@ class ReviewController(private val scope: CoroutineScope) {
     private var job: Job? = null
 
     fun open(replay: Replay, whiteName: String, blackName: String, flipped: Boolean) {
+        job?.cancel()
         val moves = replay.moves
         _state.value = ReviewState(
             0, moves.size + 1, null, replay.boards, moves, replay.sans, moves.size, whiteName, blackName, flipped,
         )
-        job?.cancel()
         job = scope.launch(Dispatchers.Default) {
             val result = Review.analyze(moves) { done, _ ->
-                _state.update { it?.copy(done = done) }
+                if (isActive) _state.update { it?.copy(done = done) }
                 isActive
             }
             if (result != null && isActive) _state.update { it?.copy(done = it.total, result = result) }

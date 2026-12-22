@@ -96,19 +96,13 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         host.shutdown()
     }
 
-    /** Keeps trying until the same opponent's phone is back (or [stopSearching]). */
+    /** Keeps trying until the same opponent's phone is back (or [leave]). */
     fun reconnect() {
         beat?.cancel()
         link?.close()
         link = null
         job?.cancel()
         job = scope.launch { if (isHost) waitForGuest() else findHost() }
-    }
-
-    fun stopSearching() {
-        job?.cancel()
-        job = null
-        host.shutdown()
     }
 
     /** Survives Bluetooth being switched off and on. */
