@@ -1,5 +1,6 @@
 package app.btchess.bt
 
+import android.content.Context
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt

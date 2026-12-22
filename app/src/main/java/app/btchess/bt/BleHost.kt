@@ -119,7 +119,7 @@ class BleHost(context: Context) {
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     Log.w(Ble.TAG, "GATT service failed $status")
-                    status = R.string.bt_host_error
+                    this@BleHost.status = R.string.bt_host_error
                     return
                 }
                 readvertise = { startAdvertising(adv, player) }
