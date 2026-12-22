@@ -1,5 +1,6 @@
 package app.btchess.ui
 
+import app.btchess.game.GameUi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import app.btchess.GameUi
 import app.btchess.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription

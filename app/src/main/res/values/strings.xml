@@ -135,4 +135,5 @@
     <string name="piece_rook">rook</string>
     <string name="piece_queen">queen</string>
     <string name="piece_king">king</string>
+    <string name="claim_win">Opponent is out of time: claim the win</string>
 </resources>

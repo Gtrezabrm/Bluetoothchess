@@ -17,12 +17,22 @@ Every push runs the tests and builds the APKs; pushes to `main` publish
 [BluetoothChess.apk](../../releases/download/latest/BluetoothChess.apk).
 Locally: Android Studio, or `./gradlew assembleDebug` (JDK 17).
 
-## Protocol (one line per message)
-`HI|name`, `START|hostWhite|minutes|increment`, `MV|e2e4q`, `RES`, `DRW`, `DOK`, `DNO`,
-`TKB|n|size`, `TOK|n|size`, `TNO`, `RMT`, `TMO`, `PING|plies`, `NEED`, `ALL|uci,...`, `CLK|white|black`, `BYE`.
-
 ## Layout
-- `engine/` – rules (`Board`) and the light analyser used by game review (`Review`)
-- `bt/` – BLE host, scan, connect and the line link
-- `ChessViewModel.kt` – game and connection state; `History.kt` – saved games and PGN
-- `ui/` – Compose screens and the board
+Sources are in `app/src/main/java/app/btchess/`:
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | chess rules and the light analyser (plain Java) |
+| `game/` | the running game: controller, clocks, replay, models |
+| `net/` | the line protocol and the connection (heartbeat, reconnect) |
+| `bt/` | Bluetooth LE: host, scanner, client, chunked link |
+| `review/` | post-game analysis state |
+| `data/` | settings, history, PGN |
+| `audio/` | sounds and vibration |
+| `ui/` | Compose screens and the board |
+
+`ChessViewModel.kt` only connects the screens to these parts. The wire protocol is documented by
+`net/Protocol.kt`; unit tests are in `app/src/test/`.
+
+## License
+Code: [MIT](LICENSE). Vazirmatn font: [OFL](FONT-LICENSE-Vazirmatn-OFL.txt).

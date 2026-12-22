@@ -38,7 +38,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,65 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.btchess.R
 import app.btchess.bt.Peer
-
-@Composable
-fun HostWaitScreen(@StringRes hostStatus: Int?, onCancel: () -> Unit) {
-    val t by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
-        label = "t",
-    )
-    Box(Modifier.fillMaxSize()) {
-        AppBackdrop(animated = true)
-        Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    for (i in 0..2) {
-                        val ph = (t + i / 3f) % 1f
-                        drawCircle(
-                            color = Gold.copy(alpha = (1f - ph) * 0.55f),
-                            radius = size.minDimension / 2f * (0.35f + 0.65f * ph),
-                            style = Stroke(width = 3.dp.toPx()),
-                        )
-                    }
-                }
-                Logo(96)
-            }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                stringResource(R.string.waiting_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Ink,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.waiting_body),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                hostStatus?.let { stringResource(it) }.orEmpty(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(20.dp))
-            OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(22.dp)) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- join
 
 @Composable
 private fun SignalBars(rssi: Int) {

@@ -1,6 +1,8 @@
 package app.btchess
 
 import app.btchess.bt.GattLink
+import app.btchess.data.GameRecord
+import app.btchess.data.History
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

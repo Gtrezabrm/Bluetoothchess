@@ -21,7 +21,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Release key (only when the repository secret exists)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Tests + APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4

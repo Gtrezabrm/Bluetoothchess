@@ -1,5 +1,7 @@
 package app.btchess.ui
 
+import app.btchess.data.GameRecord
+import app.btchess.data.History
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,8 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.btchess.GameRecord
-import app.btchess.History
 import app.btchess.R
 import java.text.DateFormat
 import java.util.Date

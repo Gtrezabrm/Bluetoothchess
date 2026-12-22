@@ -20,12 +20,16 @@ android {
     }
 
     // One fixed key for debug AND release builds, so every build updates the installed app.
+    // The private key comes from the environment (CI secrets); without it (forks, local builds)
+    // the old, public development key in the repository is used.
     signingConfigs {
         create("shared") {
-            storeFile = file("btchess.jks")
-            storePassword = "btchess123"
+            val privateStore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            val password = if (privateStore != null) System.getenv("KEYSTORE_PASSWORD") else "btchess123"
+            storeFile = privateStore?.let { file(it) } ?: file("btchess.jks")
+            storePassword = password
             keyAlias = "btchess"
-            keyPassword = "btchess123"
+            keyPassword = password
         }
     }
 

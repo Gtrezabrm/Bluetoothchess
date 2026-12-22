@@ -134,4 +134,5 @@
     <string name="piece_rook">رخ</string>
     <string name="piece_queen">وزیر</string>
     <string name="piece_king">شاه</string>
+    <string name="claim_win">وقت حریف تمام شده: ادعای برد</string>
 </resources>
