@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -20,11 +20,9 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
 
-      - name: Engine tests + APKs
-        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
+      - name: Tests + APKs
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
@@ -33,11 +31,22 @@ jobs:
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/debug/*.apk
 
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BluetoothChess-apks
+
       - name: Publish APK to the latest release (direct download, no zip)
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp app/build/outputs/apk/release/*.apk BluetoothChess.apk
+          cp release/*.apk BluetoothChess.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest BluetoothChess.apk --title "Latest build" --notes "Build ${{ github.run_number }} (${{ github.sha }})" --target ${{ github.sha }}

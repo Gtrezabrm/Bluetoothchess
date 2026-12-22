@@ -328,13 +328,16 @@ public final class Board {
     }
 
     private boolean insufficient() {
-        int minors = 0;
+        int minors = 0, bishopColours = 0;
+        boolean knight = false;
         for (int i = 0; i < 64; i++) {
             int t = Math.abs(sq[i]);
             if (t == P || t == R || t == Q) return false;
-            if (t == N || t == B) minors++;
+            if (t == N) { minors++; knight = true; }
+            if (t == B) { minors++; bishopColours |= 1 << (((i >> 3) + i) & 1); }
         }
-        return minors <= 1;
+        // a lone minor piece, or nothing but bishops that all stand on one square colour
+        return minors <= 1 || (!knight && bishopColours != 3);
     }
 
     /** Position identity for repetition detection. */

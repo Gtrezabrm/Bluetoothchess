@@ -10,9 +10,9 @@ data class UiState(
     val screen: Screen = Screen.HOME,
     val name: String = "",
     val devices: List<Peer> = emptyList(),
-    val scanNote: String = "",
+    @StringRes val scanNote: Int? = null,
     val diag: List<String> = emptyList(),
-    val hostStatus: String = "",
+    @StringRes val hostStatus: Int? = null,
     val probingName: String = "",
     val sound: Boolean = true,
     val vibrate: Boolean = true,
@@ -68,4 +68,5 @@ data class ReviewState(
     val selected: Int,
     val whiteName: String = "",
     val blackName: String = "",
+    val flipped: Boolean = false,
 )

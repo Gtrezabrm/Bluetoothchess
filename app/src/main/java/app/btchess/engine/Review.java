@@ -123,7 +123,10 @@ public final class Review {
         aborted = false;
         for (int d = 1; d <= MAX_DEPTH; d++) {
             int alpha = -MATE - 1, score = -MATE - 1, move = -1;
-            for (int m : ordered(b, ms, false)) {
+            List<Integer> root = ordered(b, ms, false);
+            // try the previous depth's best move first: better cut-offs within the node budget
+            if (root.remove(Integer.valueOf(bestMove))) root.add(0, bestMove);
+            for (int m : root) {
                 int sc = -search(b.make(m), d - 1, -MATE - 1, -alpha, 1);
                 if (aborted) break;
                 if (sc > score) { score = sc; move = m; }

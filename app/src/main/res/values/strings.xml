@@ -75,7 +75,7 @@
     <string name="sound">Sound</string>
     <string name="vibration">Vibration</string>
     <string name="volume_muted">Media volume is zero. Raise it with the volume keys to hear game sounds.</string>
-    <string name="nearby_found">%1$d game(s) nearby</string>
+    <string name="nearby_found">Games nearby: %1$d</string>
     <string name="waiting_player">Waiting for an opponent</string>
     <string name="join_btn">Join</string>
     <string name="create_sub">Create a table and wait for your opponent</string>
@@ -119,4 +119,20 @@
     <string name="one_phone">One phone</string>
     <string name="unfinished">Unfinished</string>
     <string name="moves_n">Moves: %1$d</string>
+    <string name="bt_starting">Starting…</string>
+    <string name="bt_waiting">Waiting for an opponent (visible nearby)</string>
+    <string name="bt_connected">Opponent connected</string>
+    <string name="bt_no_advertise">This phone cannot advertise over Bluetooth LE</string>
+    <string name="bt_host_error">Bluetooth error. Turn Bluetooth off and on</string>
+    <string name="scan_off">Bluetooth is off, or this phone has no Bluetooth LE</string>
+    <string name="scan_busy">Bluetooth is busy. Turn it off and on</string>
+    <string name="scan_throttled">Android is limiting searches. Wait 30 seconds</string>
+    <string name="scan_failed">Search failed</string>
+    <string name="square_piece">%1$s, %2$s %3$s</string>
+    <string name="piece_pawn">pawn</string>
+    <string name="piece_knight">knight</string>
+    <string name="piece_bishop">bishop</string>
+    <string name="piece_rook">rook</string>
+    <string name="piece_queen">queen</string>
+    <string name="piece_king">king</string>
 </resources>

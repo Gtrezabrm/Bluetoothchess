@@ -179,6 +179,7 @@ private fun App(
         AnimatedContent(
             targetState = ui.screen,
             transitionSpec = {
+                // direction follows the order of the Screen enum: keep deeper screens later in it
                 val forward = targetState.ordinal >= initialState.ordinal
                 val dir = if (forward) 1 else -1
                 (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(300)) { dir * it / 10 }) togetherWith

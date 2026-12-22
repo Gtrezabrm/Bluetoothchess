@@ -21,6 +21,9 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.SystemClock
+import android.util.Log
+import app.btchess.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -50,6 +53,7 @@ class BleManager(context: Context) {
     val isEnabled: Boolean get() = adapter?.isEnabled == true
 
     companion object {
+        private const val TAG = "BtChess"
         val SERVICE: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b11")
         val RX: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b12") // guest -> host (write)
         val TX: UUID = UUID.fromString("7b1d6c1e-5d3a-4a52-9c1f-6f0f3c2a9b13") // host -> guest (notify)
@@ -70,7 +74,7 @@ class BleManager(context: Context) {
     @Volatile private var hostDevice: BluetoothDevice? = null
 
     @Volatile
-    var hostStatus = ""
+    var hostStatus = R.string.bt_starting
         private set
 
     private inner class HostLink : GattLink() {
@@ -113,12 +117,12 @@ class BleManager(context: Context) {
         val a = adapter
         val m = mgr
         if (a == null || m == null || !a.isEnabled) {
-            hostStatus = "Bluetooth is off"
+            hostStatus = R.string.bt_off
             return null
         }
         val adv = try { a.bluetoothLeAdvertiser } catch (_: SecurityException) { null }
         if (adv == null) {
-            hostStatus = "This phone cannot advertise over Bluetooth LE"
+            hostStatus = R.string.bt_no_advertise
             return null
         }
         val ready = CompletableDeferred<Link>()
@@ -146,7 +150,8 @@ class BleManager(context: Context) {
         val cb = object : BluetoothGattServerCallback() {
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    hostStatus = "GATT service failed ($status)"
+                    Log.w(TAG, "GATT service failed $status")
+                    hostStatus = R.string.bt_host_error
                     return
                 }
                 readvertise = { startAdvertising(adv, player) }
@@ -196,7 +201,7 @@ class BleManager(context: Context) {
                     link.device = device
                     chunks[device.address]?.let { link.chunkSize = it }
                     stopAdvertising()
-                    hostStatus = "Opponent connected"
+                    hostStatus = R.string.bt_connected
                     ready.complete(link)
                 }
             }
@@ -216,7 +221,8 @@ class BleManager(context: Context) {
         val s = try {
             m.openGattServer(ctx, cb)
         } catch (e: Exception) {
-            hostStatus = "openGattServer failed: ${e.message}"
+            Log.w(TAG, "openGattServer failed", e)
+            hostStatus = R.string.bt_host_error
             null
         }
         if (s == null) {
@@ -224,10 +230,10 @@ class BleManager(context: Context) {
             return null
         }
         server = s
-        hostStatus = "Starting…"
+        hostStatus = R.string.bt_starting
         val added = try { s.addService(svc) } catch (_: SecurityException) { false }
         if (!added) {
-            hostStatus = "addService refused"
+            hostStatus = R.string.bt_host_error
             shutdownHost()
             return null
         }
@@ -252,20 +258,22 @@ class BleManager(context: Context) {
         advCb?.let { try { adv.stopAdvertising(it) } catch (_: Exception) {} }
         val cb = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
-                hostStatus = "Waiting for an opponent (visible nearby)"
+                hostStatus = R.string.bt_waiting
             }
 
             override fun onStartFailure(errorCode: Int) {
                 if (errorCode == ADVERTISE_FAILED_ALREADY_STARTED) return
-                hostStatus = "Advertising failed, code $errorCode"
-                hostReady?.completeExceptionally(IllegalStateException(hostStatus))
+                Log.w(TAG, "advertising failed $errorCode")
+                hostStatus = R.string.bt_host_error
+                hostReady?.completeExceptionally(IllegalStateException("advertising failed $errorCode"))
             }
         }
         advCb = cb
         try {
             adv.startAdvertising(settings, data, resp, cb)
         } catch (e: Exception) {
-            hostStatus = "startAdvertising: ${e.message}"
+            Log.w(TAG, "startAdvertising", e)
+            hostStatus = R.string.bt_host_error
         }
     }
 
@@ -298,17 +306,17 @@ class BleManager(context: Context) {
     private class Seen(var peer: Peer, var at: Long)
 
     /** Silent background scan: emits the current list of nearby hosts (named by their app player name). */
-    fun scan(log: (String) -> Unit, note: (String) -> Unit): Flow<List<Peer>> = callbackFlow {
+    fun scan(log: (String) -> Unit, note: (Int) -> Unit): Flow<List<Peer>> = callbackFlow {
         val sc = adapter?.bluetoothLeScanner
         if (sc == null) {
-            note("Bluetooth is off or this phone has no Bluetooth LE scanner")
+            note(R.string.scan_off)
             trySend(emptyList())
             awaitClose { }
             return@callbackFlow
         }
         val seen = HashMap<String, Seen>()
         fun publish() {
-            val now = System.currentTimeMillis()
+            val now = SystemClock.elapsedRealtime()
             val list = synchronized(seen) {
                 seen.values.removeAll { now - it.at > SEEN_TTL_MS }
                 seen.values.map { it.peer }.sortedByDescending { it.rssi }
@@ -325,7 +333,7 @@ class BleManager(context: Context) {
                 val isNew = synchronized(seen) {
                     val new = seen[p.address] == null
                     if (new) log("found $name ${p.address} ${r.rssi} dBm")
-                    seen[p.address] = Seen(p, System.currentTimeMillis())
+                    seen[p.address] = Seen(p, SystemClock.elapsedRealtime())
                     new
                 }
                 // results arrive many times a second: redraw at once only for a new host
@@ -336,10 +344,9 @@ class BleManager(context: Context) {
                 log("scan failed $errorCode")
                 note(
                     when (errorCode) {
-                        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "Scan already running"
-                        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "Bluetooth is busy, toggle Bluetooth off and on"
-                        ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> "Android is throttling scans, wait 30 seconds"
-                        else -> "Scan failed (code $errorCode)"
+                        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> R.string.scan_busy
+                        ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> R.string.scan_throttled
+                        else -> R.string.scan_failed
                     },
                 )
             }
@@ -350,7 +357,8 @@ class BleManager(context: Context) {
             sc.startScan(filters, settings, cb)
             log("scan started (BLE, service filter)")
         } catch (e: Exception) {
-            note("Cannot scan: ${e.message}")
+            log("cannot scan: ${e.message}")
+            note(R.string.scan_failed)
         }
         val pruner = launch {
             while (isActive) {

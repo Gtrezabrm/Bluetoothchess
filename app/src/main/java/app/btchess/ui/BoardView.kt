@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.btchess.GameUi
+import app.btchess.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.btchess.engine.Board
 import kotlin.math.abs
 
@@ -64,6 +68,15 @@ fun glyph(type: Int): String = when (type) {
     Board.Q -> "\u265B"
     else -> "\u265A"
 } + "\uFE0E"
+
+private fun pieceName(type: Int): Int = when (type) {
+    Board.P -> R.string.piece_pawn
+    Board.N -> R.string.piece_knight
+    Board.B -> R.string.piece_bishop
+    Board.R -> R.string.piece_rook
+    Board.Q -> R.string.piece_queen
+    else -> R.string.piece_king
+}
 
 @Composable
 fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Modifier) {
@@ -166,8 +179,15 @@ fun BoardView(
                             val base = if (dark) BoardDark else BoardLight
                             val labelColor = if (dark) BoardLight else BoardDark
                             val p = b.sq[s]
+                            val square = Board.name(s)
+                            val label = if (p == 0) square else stringResource(
+                                R.string.square_piece, square,
+                                stringResource(if (p > 0) R.string.white else R.string.black),
+                                stringResource(pieceName(abs(p))),
+                            )
                             Box(
                                 Modifier
+                                    .semantics { contentDescription = label }
                                     .zIndex(if (s == lastTo) 1f else 0f)
                                     .size(cell)
                                     .background(base)

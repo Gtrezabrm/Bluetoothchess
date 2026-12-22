@@ -114,7 +114,7 @@ fun ReviewScreen(
                 }
                 EvalGraph(res.evalWhite, sel, onSelect)
             }
-            BoardView(g, flipped = false, onSquare = {}, modifier = Modifier.fillMaxWidth())
+            BoardView(g, flipped = rv.flipped, onSquare = {}, modifier = Modifier.fillMaxWidth())
             if (res != null && sel > 0) {
                 val c = res.cls[sel - 1]
                 Row(verticalAlignment = Alignment.CenterVertically) {

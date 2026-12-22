@@ -65,15 +65,23 @@ import app.btchess.R
 import app.btchess.engine.Board
 import kotlin.math.abs
 
-private fun missing(b: Board, white: Boolean): List<Int> {
-    val start = intArrayOf(0, 8, 2, 2, 2, 1, 0)
-    val have = IntArray(7)
-    for (p in b.sq) if (p != 0 && (p > 0) == white) have[abs(p)]++
+/** Types of the [white] pieces captured so far, replayed from the moves so promotions stay correct. */
+private fun captured(moves: List<Int>, white: Boolean): List<Int> {
+    var b = Board.start()
     val out = ArrayList<Int>()
-    for (t in intArrayOf(Board.Q, Board.R, Board.B, Board.N, Board.P)) {
-        repeat((start[t] - have[t]).coerceAtLeast(0)) { out.add(t) }
+    for (m in moves) {
+        val from = Board.fromSq(m)
+        val to = Board.toSq(m)
+        val enPassant = b.sq[to] == 0 && abs(b.sq[from]) == Board.P && (from and 7) != (to and 7)
+        val victim = if (enPassant) (if (b.white) -Board.P else Board.P) else b.sq[to]
+        if (victim != 0 && (victim > 0) == white) out.add(abs(victim))
+        b = b.make(m)
     }
-    return out
+    return out.sortedByDescending { it }
+}
+
+private fun material(b: Board, white: Boolean) = b.sq.sumOf { p ->
+    if (p != 0 && (p > 0) == white && abs(p) != Board.K) pieceValue(abs(p)) else 0
 }
 
 private fun pieceValue(t: Int) = when (t) {
@@ -270,8 +278,10 @@ fun GameScreen(
     val meName = if (g.local) stringResource(if (oppWhite) R.string.black else R.string.white) else myName
     val check = b.inCheck()
     val over = g.over != null
-    // material the opponent has captured minus what I captured (positive = opponent ahead)
-    val oppLead = missing(b, !oppWhite).sumOf { pieceValue(it) } - missing(b, oppWhite).sumOf { pieceValue(it) }
+    // positive = the opponent has more material on the board
+    val oppLead = material(b, oppWhite) - material(b, !oppWhite)
+    val lostWhite = remember(g.moves) { captured(g.moves, true) }
+    val lostBlack = remember(g.moves) { captured(g.moves, false) }
 
     Box(Modifier.fillMaxSize()) {
         AppBackdrop()
@@ -309,14 +319,14 @@ fun GameScreen(
                 )
             }
             PlayerCard(
-                name = oppName, white = oppWhite, captured = missing(b, !oppWhite),
+                name = oppName, white = oppWhite, captured = if (oppWhite) lostBlack else lostWhite,
                 lead = (oppLead).coerceAtLeast(0),
                 active = !over && b.white == oppWhite, check = check,
                 clockMs = if (g.clockMin > 0) (if (oppWhite) g.whiteMs else g.blackMs) else -1,
             )
             BoardView(g, flipped, vm::onSquare, Modifier.fillMaxWidth())
             PlayerCard(
-                name = meName, white = !oppWhite, captured = missing(b, oppWhite),
+                name = meName, white = !oppWhite, captured = if (oppWhite) lostWhite else lostBlack,
                 lead = (-oppLead).coerceAtLeast(0),
                 active = !over && b.white != oppWhite, check = check,
                 clockMs = if (g.clockMin > 0) (if (oppWhite) g.blackMs else g.whiteMs) else -1,

@@ -118,4 +118,20 @@
     <string name="one_phone">یک گوشی</string>
     <string name="unfinished">نیمه‌کاره</string>
     <string name="moves_n">%1$d حرکت</string>
+    <string name="bt_starting">در حال آماده‌سازی…</string>
+    <string name="bt_waiting">منتظر حریف (در اطراف دیده می‌شوی)</string>
+    <string name="bt_connected">حریف وصل شد</string>
+    <string name="bt_no_advertise">این گوشی نمی‌تواند با بلوتوث خودش را نشان دهد</string>
+    <string name="bt_host_error">خطای بلوتوث. بلوتوث را خاموش و روشن کن</string>
+    <string name="scan_off">بلوتوث خاموش است یا گوشی از بلوتوث کم‌مصرف پشتیبانی نمی‌کند</string>
+    <string name="scan_busy">بلوتوث مشغول است. خاموش و روشنش کن</string>
+    <string name="scan_throttled">اندروید جستجو را محدود کرده. ۳۰ ثانیه صبر کن</string>
+    <string name="scan_failed">جستجو ناموفق بود</string>
+    <string name="square_piece">%1$s، %3$s %2$s</string>
+    <string name="piece_pawn">پیاده</string>
+    <string name="piece_knight">اسب</string>
+    <string name="piece_bishop">فیل</string>
+    <string name="piece_rook">رخ</string>
+    <string name="piece_queen">وزیر</string>
+    <string name="piece_king">شاه</string>
 </resources>

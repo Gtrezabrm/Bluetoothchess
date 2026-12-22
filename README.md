@@ -15,7 +15,7 @@ A modern rebuild of the old "Bluetooth Chess" idea: enter a name, then **Create 
 ## Build
 Every push runs the tests and builds the APKs; pushes to `main` publish
 [BluetoothChess.apk](../../releases/download/latest/BluetoothChess.apk).
-Locally: Android Studio, or `gradle assembleDebug` (Gradle 8.9, JDK 17).
+Locally: Android Studio, or `./gradlew assembleDebug` (JDK 17).
 
 ## Protocol (one line per message)
 `HI|name`, `START|hostWhite|minutes|increment`, `MV|e2e4q`, `RES`, `DRW`, `DOK`, `DNO`,

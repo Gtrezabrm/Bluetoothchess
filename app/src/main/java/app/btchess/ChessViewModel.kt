@@ -83,7 +83,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         val w = if (r.local) "" else if (r.myWhite) me else opp
         val bl = if (r.local) "" else if (r.myWhite) opp else me
         reviewBack = Screen.HISTORY
-        startReview(boards, moves, sans, w, bl)
+        startReview(boards, moves, sans, w, bl, flipped = !r.local && !r.myWhite)
     }
 
     fun toggleFlip() {
@@ -141,11 +141,11 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         reviewBack = Screen.GAME
         val w = if (g.myWhite || g.local) _ui.value.name else g.opponent
         val bl = if (!g.myWhite && !g.local) _ui.value.name else g.opponent
-        startReview(boards, g.moves, g.sans, w, bl)
+        startReview(boards, g.moves, g.sans, w, bl, flipped = !g.local && !g.myWhite)
     }
 
-    private fun startReview(boards: List<Board>, moves: List<Int>, sans: List<String>, w: String, bl: String) {
-        _review.value = ReviewState(0, moves.size + 1, null, boards, moves, sans, moves.size, w, bl)
+    private fun startReview(boards: List<Board>, moves: List<Int>, sans: List<String>, w: String, bl: String, flipped: Boolean) {
+        _review.value = ReviewState(0, moves.size + 1, null, boards, moves, sans, moves.size, w, bl, flipped)
         _ui.update { it.copy(screen = Screen.REVIEW) }
         reviewJob?.cancel()
         reviewJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -230,7 +230,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         if (ready == null) {
             val why = ble.hostStatus
             goHome()
-            android.util.Log.w("BtChess", "hosting failed: $why")
+            android.util.Log.w("BtChess", "hosting failed: ${getApplication<Application>().resources.getResourceEntryName(why)}")
             _ui.update { it.copy(notice = R.string.host_failed) }
             return
         }
@@ -261,14 +261,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
         isHost = false
         _ui.update {
             it.copy(
-                screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = "",
+                screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = null,
                 connecting = false, notice = null,
             )
         }
         scanJob = viewModelScope.launch {
             ble.scan(
                 log = { line -> _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) } },
-                note = { msg -> _ui.update { it.copy(scanNote = msg) } },
+                note = { res -> _ui.update { it.copy(scanNote = res) } },
             ).collect { list -> _ui.update { it.copy(devices = list) } }
         }
     }
@@ -812,7 +812,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app) {
             legal = b.legal().toList(), selected = -1, targets = emptySet(), pendingPromo = null,
             drawOffered = false, drawPending = false, takebackPending = false, takebackOffered = 0,
         )
-        cueNow(Cue.ILLEGAL)
+        cueNow(Cue.MOVE)
     }
 
     /** Ask to take back my last move (and the opponent's reply, if it has been played). */

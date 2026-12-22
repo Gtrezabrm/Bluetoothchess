@@ -1,5 +1,6 @@
 package app.btchess.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import android.content.Intent
 import androidx.compose.ui.text.font.FontFamily
@@ -60,7 +61,7 @@ import app.btchess.R
 import app.btchess.bt.Peer
 
 @Composable
-fun HostWaitScreen(hostStatus: String, onCancel: () -> Unit) {
+fun HostWaitScreen(@StringRes hostStatus: Int?, onCancel: () -> Unit) {
     val t by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -103,10 +104,9 @@ fun HostWaitScreen(hostStatus: String, onCancel: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                hostStatus,
+                hostStatus?.let { stringResource(it) }.orEmpty(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
@@ -143,7 +143,7 @@ private fun SignalBars(rssi: Int) {
 @Composable
 fun JoinScreen(
     devices: List<Peer>,
-    scanNote: String,
+    @StringRes scanNote: Int?,
     probingName: String,
     diag: List<String>,
     connecting: Boolean,
@@ -198,9 +198,9 @@ fun JoinScreen(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            if (scanNote.isNotEmpty()) {
+            if (scanNote != null) {
                 Spacer(Modifier.height(6.dp))
-                Text(scanNote, color = Danger, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(scanNote), color = Danger, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f)) {
