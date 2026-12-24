@@ -1,5 +1,6 @@
 package app.btchess.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.graphicsLayer
@@ -157,16 +158,20 @@ fun HomeScreen(
     }
     Box(Modifier.fillMaxSize()) {
         AppBackdrop(animated = true)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+            // measured without the keyboard: while typing the screen scrolls instead of shrinking
+            val screen = maxHeight
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = screen)
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+            FitHeight(available = screen - 24.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguageSwitch() }
             Spacer(Modifier.height(4.dp))
             Box(Modifier.enter(0)) { Logo(76) }
@@ -272,6 +277,9 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
                 TextButton(onClick = onHistory, modifier = Modifier.enter(4)) { Text(stringResource(R.string.history_btn)) }
+            }
+            }
+            }
             }
         }
     }

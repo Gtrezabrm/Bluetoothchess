@@ -81,11 +81,13 @@ fun BtChessTheme(content: @Composable () -> Unit) {
             extraLarge = RoundedCornerShape(40.dp),
         ),
         content = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.onBackground,
-                content = content,
-            )
+            AdaptiveDensity {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    content = content,
+                )
+            }
         },
     )
 }

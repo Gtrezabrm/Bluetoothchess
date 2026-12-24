@@ -1,5 +1,6 @@
 package app.btchess.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -45,11 +46,10 @@ fun HostWaitScreen(@StringRes hostStatus: Int?, onCancel: () -> Unit) {
     )
     Box(Modifier.fillMaxSize()) {
         AppBackdrop(animated = true)
-        Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.Center) {
+            val room = maxHeight - 56.dp
+            FitHeight(available = room, modifier = Modifier.padding(28.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     for (i in 0..2) {
@@ -87,6 +87,8 @@ fun HostWaitScreen(@StringRes hostStatus: Int?, onCancel: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(22.dp)) {
                 Text(stringResource(R.string.cancel))
+            }
+            }
             }
         }
     }

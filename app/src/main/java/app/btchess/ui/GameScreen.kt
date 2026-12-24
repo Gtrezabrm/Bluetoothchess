@@ -1,5 +1,7 @@
 package app.btchess.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.BoxWithConstraints
 import app.btchess.game.GameUi
 import app.btchess.game.EndKind
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,9 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +71,6 @@ fun GameScreen(
             Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -106,7 +105,10 @@ fun GameScreen(
                 active = !over && b.white == oppWhite, check = check,
                 clockMs = if (g.clockMin > 0) (if (oppWhite) g.whiteMs else g.blackMs) else -1,
             )
-            BoardView(g, flipped, vm::onSquare, Modifier.fillMaxWidth())
+            // everything else keeps its size; the board takes what is left, so nothing needs scrolling
+            BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BoardView(g, flipped, vm::onSquare, Modifier.size(minOf(maxWidth, maxHeight)))
+            }
             PlayerCard(
                 name = meName, white = !oppWhite, captured = if (oppWhite) lostWhite else lostBlack,
                 lead = (-oppLead).coerceAtLeast(0),
