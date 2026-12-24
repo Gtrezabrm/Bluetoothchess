@@ -25,9 +25,6 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         fun notify(res: Int)
         fun cue(cue: Cue)
         fun onGameStarted()
-
-        /** A new game replaced one that was still waiting to be resumed. */
-        fun onAbandoned(game: GameUi)
     }
 
     private val _state = MutableStateFlow<GameUi?>(null)
@@ -299,7 +296,6 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
     fun receive(msg: Msg) {
         if (msg is Msg.Start) {
             if (!host.isHost) {
-                current?.takeIf { it.paused && it.moves.isNotEmpty() }?.let { host.onAbandoned(it) }
                 begin(myWhite = !msg.hostWhite, local = false, msg.minutes, msg.increment, msg.id)
             }
             return

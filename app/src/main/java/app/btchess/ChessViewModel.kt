@@ -15,7 +15,6 @@ import app.btchess.data.GameRecord
 import app.btchess.data.History
 import app.btchess.data.SavedGame
 import app.btchess.game.EndKind
-import app.btchess.game.GameEnd
 import app.btchess.data.Settings
 import app.btchess.game.GameController
 import app.btchess.game.GameUi
@@ -216,6 +215,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         val now = games.snapshot(session.isHost, session.hostName)
         // never delete another game's record: only the one that just ended or lost all its moves
         if (now == null && _ui.value.saved?.id != g.id) return
+        // only one game is kept: the one it replaces goes to the history as unfinished
+        _ui.value.saved?.let { old -> if (now != null && old.id != now.id) addUnfinished(old) }
         SavedGame.store(app, now)
         _ui.update { it.copy(saved = now) }
     }
@@ -230,20 +231,17 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     /** Gives up on the stored game; it goes to the history as unfinished, not as a loss. */
     fun discardSaved() {
-        val s = _ui.value.saved ?: return
-        addRecord(
-            GameRecord(
-                System.currentTimeMillis(), if (s.local) "" else s.opponent, s.local, s.myWhite, "*",
-                EndKind.DISCONNECT.name, s.minutes, s.inc, s.moves,
-            ),
-        )
+        addUnfinished(_ui.value.saved ?: return)
         SavedGame.store(getApplication(), null)
         _ui.update { it.copy(saved = null) }
     }
 
-    override fun onAbandoned(game: GameUi) {
-        GameRecord.of(game.copy(over = GameEnd(EndKind.DISCONNECT, null)), System.currentTimeMillis())?.let(::addRecord)
-    }
+    private fun addUnfinished(s: SavedGame) = addRecord(
+        GameRecord(
+            System.currentTimeMillis(), if (s.local) "" else s.opponent, s.local, s.myWhite, "*",
+            EndKind.DISCONNECT.name, s.minutes, s.inc, s.moves,
+        ),
+    )
 
     // ---------- connection events ----------
 
