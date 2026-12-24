@@ -44,6 +44,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.btchess.data.SavedGame
 import app.btchess.ui.BtChessTheme
 import app.btchess.ui.GameScreen
 import app.btchess.ui.HistoryScreen
@@ -119,6 +120,11 @@ class MainActivity : AppCompatActivity() {
         p?.invoke()
     }
 
+    override fun onStop() {
+        vm.persist() // the system may end the app at any time after this
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -129,6 +135,9 @@ class MainActivity : AppCompatActivity() {
                     vm = vm,
                     onCreate = {
                         ensureReady(host = true) { vm.startHosting() }
+                    },
+                    onResume = { s ->
+                        if (s.local) vm.resumeSaved() else ensureReady(host = s.isHost) { vm.resumeSaved() }
                     },
                     onJoin = {
                         ensureReady(host = false) {
@@ -150,6 +159,7 @@ class MainActivity : AppCompatActivity() {
 private fun App(
     vm: ChessViewModel,
     onCreate: () -> Unit,
+    onResume: (SavedGame) -> Unit,
     onJoin: () -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -172,7 +182,11 @@ private fun App(
 
     BackHandler(enabled = ui.screen != Screen.HOME) {
         if (ui.screen == Screen.REVIEW) vm.closeReview()
-        else if (ui.screen == Screen.GAME && game?.over == null) confirmLeave = true else vm.goHome()
+        else {
+            val g = game
+            val losesByLeaving = ui.screen == Screen.GAME && g != null && g.over == null && !g.local && g.moves.isNotEmpty()
+            if (losesByLeaving) confirmLeave = true else vm.goHome()
+        }
     }
 
     Box {
@@ -200,6 +214,9 @@ private fun App(
                     onCreate = onCreate,
                     onJoin = onJoin,
                     onLocal = vm::startLocal,
+                    saved = ui.saved,
+                    onResume = onResume,
+                    onDiscard = vm::discardSaved,
                 )
                 Screen.HOST_WAIT -> HostWaitScreen(
                     hostStatus = ui.hostStatus,
@@ -237,7 +254,7 @@ private fun App(
             title = { Text(stringResource(R.string.leave_title)) },
             text = { Text(stringResource(R.string.leave_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmLeave = false; vm.goHome() }) { Text(stringResource(R.string.leave)) }
+                TextButton(onClick = { confirmLeave = false; vm.forfeit() }) { Text(stringResource(R.string.leave)) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.stay)) }

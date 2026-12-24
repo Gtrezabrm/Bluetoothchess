@@ -11,6 +11,7 @@ data class GameEnd(val kind: EndKind, val whiteWins: Boolean?)
 data class GameUi(
     val board: Board,
     val myWhite: Boolean,
+    val id: String = "", // the same on both phones; a game is only resumed when it matches
     val local: Boolean,
     val opponent: String,
     val legal: List<Int>,

@@ -51,7 +51,9 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
     private var job: Job? = null
     private var beat: Job? = null
     private var lastRx = 0L
-    private var hostScanName = "" // the (possibly shortened) name the host advertises
+    /** The (possibly shortened) name the host advertises; what a guest searches for. */
+    var hostName = ""
+        private set
 
     fun isCurrent(l: Link) = link === l
 
@@ -78,7 +80,7 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
     fun scan(log: (String) -> Unit, note: (Int) -> Unit) = scanner.scan(log, note)
 
     fun connect(p: Peer, log: (String) -> Unit, onFailed: () -> Unit) {
-        hostScanName = p.name
+        hostName = p.name
         job = scope.launch {
             val l = client.connect(p, log)
             if (l != null) attach(l) else onFailed()
@@ -94,6 +96,13 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         link?.close()
         link = null
         host.shutdown()
+    }
+
+    /** Looks for the opponent of a stored game, in the role we had then. */
+    fun resume(asHost: Boolean, name: String) {
+        isHost = asHost
+        hostName = name
+        reconnect()
     }
 
     /** Keeps trying until the same opponent's phone is back (or [leave]). */
@@ -128,7 +137,7 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         while (true) {
             val peer = withTimeoutOrNull(15_000) {
                 scanner.scan(log = {}, note = {})
-                    .map { list -> list.firstOrNull { it.name == hostScanName } }
+                    .map { list -> list.firstOrNull { it.name == hostName } }
                     .filterNotNull().first()
             }
             val l = peer?.let { client.connect(it) {} }

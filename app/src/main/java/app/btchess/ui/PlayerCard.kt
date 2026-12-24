@@ -144,7 +144,8 @@ internal fun PlayerCard(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        "%d:%02d".format(secs / 60, secs % 60),
+                        if (clockMs in 1 until 10_000) "%d.%d".format(clockMs / 1000, clockMs % 1000 / 100)
+                        else "%d:%02d".format(secs / 60, secs % 60),
                         color = if (low && active) Danger else if (active) Gold else Muted,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,

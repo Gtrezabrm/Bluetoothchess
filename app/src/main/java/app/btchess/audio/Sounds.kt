@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import app.btchess.R
 
-enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL }
+enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL, TICK }
 
 /** Game audio: its own SoundPool on the GAME stream, completely separate from notifications. */
 class GameSounds(context: Context) {
@@ -33,7 +33,7 @@ class GameSounds(context: Context) {
         mapOf(
             Cue.MOVE to R.raw.move, Cue.CAPTURE to R.raw.capture, Cue.CHECK to R.raw.check,
             Cue.CASTLE to R.raw.castle, Cue.TURN to R.raw.turn, Cue.WIN to R.raw.win,
-            Cue.LOSE to R.raw.lose, Cue.ILLEGAL to R.raw.illegal,
+            Cue.LOSE to R.raw.lose, Cue.ILLEGAL to R.raw.illegal, Cue.TICK to R.raw.tick,
         ).forEach { (cue, res) -> ids[cue] = pool.load(app, res, 1) }
     }
 

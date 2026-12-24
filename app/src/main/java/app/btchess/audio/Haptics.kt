@@ -49,6 +49,7 @@ class GameHaptics(context: Context) {
         Cue.TURN -> pattern(v, Triple(0, 18, 130), Triple(150, 22, 180))
         Cue.WIN -> pattern(v, Triple(0, 15, 110), Triple(170, 15, 150), Triple(340, 30, 220))
         Cue.LOSE -> pattern(v, Triple(0, 25, 160), Triple(260, 20, 100))
+        Cue.TICK -> VibrationEffect.createOneShot(24, if (v.hasAmplitudeControl()) 160 else VibrationEffect.DEFAULT_AMPLITUDE)
         Cue.ILLEGAL -> VibrationEffect.createOneShot(40, if (v.hasAmplitudeControl()) 150 else VibrationEffect.DEFAULT_AMPLITUDE)
     }
 

@@ -1,5 +1,8 @@
 package app.btchess.ui
 
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.btchess.game.GameUi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -80,20 +83,29 @@ private fun pieceName(type: Int): Int = when (type) {
 
 @Composable
 fun PieceGlyph(type: Int, white: Boolean, sizeSp: Float, modifier: Modifier = Modifier) {
-    Text(
-        text = glyph(type),
-        modifier = modifier,
-        style = LocalTextStyle.current.copy(
-            fontSize = sizeSp.sp,
-            fontFamily = FontFamily.Default,
-            color = if (white) Color(0xFFFDFDFD) else Color(0xFF14161C),
-            shadow = Shadow(
-                color = if (white) Color(0xE6000000) else Color(0xB3FFFFFF),
-                offset = Offset(0f, 1.5f),
-                blurRadius = 4f,
+    val style = LocalTextStyle.current.copy(fontSize = sizeSp.sp, fontFamily = FontFamily.Default)
+    Box(modifier) {
+        if (white) {
+            // a hairline, half-transparent edge so white pieces stay readable on light squares
+            val width = with(LocalDensity.current) { (sizeSp * 0.05f).sp.toPx() }
+            Text(
+                text = glyph(type),
+                modifier = Modifier.clearAndSetSemantics {},
+                style = style.copy(color = Color(0x80241C10), drawStyle = Stroke(width = width, join = StrokeJoin.Round)),
+            )
+        }
+        Text(
+            text = glyph(type),
+            style = style.copy(
+                color = if (white) Color(0xFFFDFDFD) else Color(0xFF14161C),
+                shadow = Shadow(
+                    color = if (white) Color(0xB3000000) else Color(0xB3FFFFFF),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 4f,
+                ),
             ),
-        ),
-    )
+        )
+    }
 }
 
 @Composable

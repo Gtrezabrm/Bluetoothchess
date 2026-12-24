@@ -86,9 +86,13 @@ public final class Review {
         if (ms.isEmpty()) return b.inCheck() ? -MATE + ply : 0;
         int stand = eval(b);
         if (qd <= 0) return stand;
-        if (stand >= beta) return stand;
-        if (stand > alpha) alpha = stand;
-        for (int m : ordered(b, ms, true)) {
+        // a side in check cannot "stand pat": every way out has to be looked at
+        boolean evading = b.inCheck();
+        if (!evading) {
+            if (stand >= beta) return stand;
+            if (stand > alpha) alpha = stand;
+        }
+        for (int m : ordered(b, ms, !evading)) {
             int sc = -quiesce(b.make(m), -beta, -alpha, ply + 1, qd - 1);
             if (aborted) return 0;
             if (sc >= beta) return sc;
@@ -115,8 +119,17 @@ public final class Review {
 
     /** Returns {score for side to move, best move or -1}. */
     public static synchronized int[] best(Board b) {
+        return best(b, new ArrayList<>());
+    }
+
+    /** As {@link #best(Board)}; also collects the score of every depth that was finished. */
+    private static synchronized int[] best(Board b, List<Integer> byDepth) {
         List<Integer> ms = b.legal();
-        if (ms.isEmpty()) return new int[]{b.inCheck() ? -MATE : 0, -1};
+        if (ms.isEmpty()) {
+            int sc = b.inCheck() ? -MATE : 0;
+            for (int d = 0; d < MAX_DEPTH; d++) byDepth.add(sc);
+            return new int[]{sc, -1};
+        }
         int bestMove = ms.get(0), bestScore = 0;
         boolean have = false;
         nodes = 0;
@@ -136,6 +149,7 @@ public final class Review {
             bestMove = move;
             bestScore = score;
             have = true;
+            byDepth.add(score);
         }
         if (!have) { bestScore = eval(b); }
         return new int[]{bestScore, bestMove};
@@ -167,13 +181,16 @@ public final class Review {
         pos[0] = Board.start();
         for (int i = 0; i < n; i++) pos[i + 1] = pos[i].make(moves.get(i));
         int[] score = new int[n + 1];
+        List<List<Integer>> depths = new ArrayList<>(n + 1);
         Result r = new Result();
         r.best = new int[n + 1];
         r.evalWhite = new int[n + 1];
         r.cls = new int[n];
         r.loss = new double[n];
         for (int i = 0; i <= n; i++) {
-            int[] sb = best(pos[i]);
+            List<Integer> byDepth = new ArrayList<>();
+            int[] sb = best(pos[i], byDepth);
+            depths.add(byDepth);
             score[i] = sb[0];
             r.best[i] = sb[1];
             int w = pos[i].white ? sb[0] : -sb[0];
@@ -183,8 +200,10 @@ public final class Review {
         double sumW = 0, sumB = 0;
         int cw = 0, cb = 0;
         for (int i = 0; i < n; i++) {
-            int bestCp = score[i];
-            int playedCp = -score[i + 1];
+            // compare over the same horizon: depth d before the move against depth d-1 after it
+            int d = Math.min(depths.get(i).size(), depths.get(i + 1).size() + 1);
+            int bestCp = d >= 2 ? depths.get(i).get(d - 1) : score[i];
+            int playedCp = d >= 2 ? -depths.get(i + 1).get(d - 2) : -score[i + 1];
             double loss = Math.max(0, winPct(bestCp) - winPct(playedCp));
             r.loss[i] = loss;
             r.cls[i] = classify(loss, moves.get(i) == r.best[i]);

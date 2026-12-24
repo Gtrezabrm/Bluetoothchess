@@ -3,6 +3,7 @@ package app.btchess.game
 import android.os.SystemClock
 import app.btchess.R
 import app.btchess.audio.Cue
+import app.btchess.data.SavedGame
 import app.btchess.engine.Board
 import app.btchess.net.Msg
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,9 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         fun notify(res: Int)
         fun cue(cue: Cue)
         fun onGameStarted()
+
+        /** A new game replaced one that was still waiting to be resumed. */
+        fun onAbandoned(game: GameUi)
     }
 
     private val _state = MutableStateFlow<GameUi?>(null)
@@ -43,16 +47,17 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
     private val clock = GameClock { SystemClock.elapsedRealtime() }
     private var clockJob: Job? = null
     private var keys = mutableListOf<String>()
+    private var lastTick = -1L // the low-time second already sounded
 
     // ---------- lifecycle ----------
 
-    fun begin(myWhite: Boolean, local: Boolean, minutes: Int, increment: Int) {
+    fun begin(myWhite: Boolean, local: Boolean, minutes: Int, increment: Int, id: String = newId()) {
         serial++
         val b = Board.start()
         keys = mutableListOf(b.key())
         val time = minutes * 60_000L
         _state.value = GameUi(
-            board = b, myWhite = myWhite, local = local, opponent = opponent, legal = b.legal().toList(),
+            board = b, myWhite = myWhite, id = id, local = local, opponent = opponent, legal = b.legal().toList(),
             clockMin = minutes, incSec = increment, autoFlip = host.autoFlip, whiteMs = time, blackMs = time,
         )
         clock.reset(time)
@@ -68,8 +73,48 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
             1 -> false
             else -> Random.nextBoolean()
         }
-        host.send(Msg.Start(white, minutes, increment))
-        begin(white, local = false, minutes, increment)
+        val id = newId()
+        host.send(Msg.Start(white, minutes, increment, id))
+        begin(white, local = false, minutes, increment, id)
+    }
+
+    private fun newId() = java.lang.Long.toHexString(Random.nextLong())
+
+    /** Puts a stored game back. A two-phone game waits, paused, for the opponent. */
+    fun restore(s: SavedGame) {
+        serial++
+        stopClock()
+        opponent = s.opponent
+        val replay = Replay.ofUci(s.moves)
+        keys = replay.keys()
+        clock.reset(s.minutes * 60_000L)
+        clock.set(s.whiteMs, s.blackMs)
+        _state.value = GameUi(
+            board = replay.last, myWhite = s.myWhite, id = s.id, local = s.local, opponent = s.opponent,
+            legal = replay.last.legal().toList(), moves = replay.moves, sans = replay.sans,
+            lastMove = replay.moves.lastOrNull() ?: -1, clockMin = s.minutes, incSec = s.inc,
+            autoFlip = host.autoFlip, whiteMs = maxOf(s.whiteMs, 0), blackMs = maxOf(s.blackMs, 0),
+            paused = !s.local,
+        )
+        if (s.local && s.minutes > 0) startClock(replay.last.white)
+        host.onGameStarted()
+    }
+
+    /** What has to be stored to continue this game later; null when there is nothing to continue. */
+    fun snapshot(isHost: Boolean, hostName: String): SavedGame? {
+        val g = current ?: return null
+        if (g.over != null || g.moves.isEmpty()) return null
+        return SavedGame(
+            id = g.id, opponent = g.opponent, myWhite = g.myWhite, local = g.local, isHost = isHost,
+            hostName = hostName, moves = g.moves.map { Board.uci(it) }, whiteMs = clock.left(true),
+            blackMs = clock.left(false), minutes = g.clockMin, inc = g.incSec,
+        )
+    }
+
+    /** Sent to the opponent after a reconnect, so both can agree on the position. */
+    fun resumeMessage(): Msg? {
+        val g = current ?: return null
+        return Msg.Resume(g.id, clock.left(true), clock.left(false), g.moves.map { Board.uci(it) })
     }
 
     fun close() {
@@ -85,7 +130,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
 
     // ---------- connection changes ----------
 
-    /** The link broke mid-game: freeze everything until [resume] or [giveUp]. */
+    /** The link broke mid-game: freeze everything until the same game is shown again. */
     fun pause() {
         stopClock()
         _state.update {
@@ -97,20 +142,22 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         }
     }
 
-    fun resume() {
+    /** The opponent is back with the same game: take the newer history and carry on. */
+    private fun resumeWith(msg: Msg.Resume) {
         val g = current ?: return
-        _state.value = g.copy(paused = false)
-        if (g.clockMin > 0 && g.over == null) {
-            if (host.isHost) host.send(Msg.Clock(clock.left(true), clock.left(false)))
-            startClock(g.board.white)
+        if (!g.paused || g.over != null || msg.id != g.id) return
+        var next = g.copy(paused = false)
+        if (ResumeRule.takeTheirs(g.moves.map { Board.uci(it) }, msg.moves, host.isHost)) {
+            val replay = Replay.ofUci(msg.moves)
+            keys = replay.keys()
+            next = next.copy(
+                board = replay.last, moves = replay.moves, sans = replay.sans,
+                lastMove = replay.moves.lastOrNull() ?: -1, legal = replay.last.legal().toList(),
+            )
+            clock.set(msg.white, msg.black)
         }
-        host.send(Msg.Ping(g.moves.size))
-    }
-
-    fun giveUp() {
-        _state.update { g ->
-            if (g?.paused == true) g.copy(paused = false, over = GameEnd(EndKind.DISCONNECT, null)) else g
-        }
+        _state.value = next
+        if (next.clockMin > 0) startClock(next.board.white)
     }
 
     /** The opponent's phone is gone for good. */
@@ -164,9 +211,9 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
     }
 
     fun resign() {
-        val g = playing() ?: return
+        val g = current?.takeIf { it.over == null } ?: return
         val loserWhite = if (g.local) g.board.white else g.myWhite
-        if (!g.local) host.send(Msg.Resign)
+        if (!g.local && !g.paused) host.send(Msg.Resign)
         finish(GameEnd(EndKind.RESIGN, whiteWins = !loserWhite))
     }
 
@@ -224,7 +271,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         val g = playing() ?: return
         if (!g.canClaimWin) return
         host.send(Msg.Flag)
-        finish(GameEnd(EndKind.TIMEOUT, whiteWins = g.myWhite))
+        finish(flagFall(g.board, winnerWhite = g.myWhite))
     }
 
     fun rematch() {
@@ -251,20 +298,27 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
     /** Game messages only; the connection ones (HI, BYE) are handled by the owner. */
     fun receive(msg: Msg) {
         if (msg is Msg.Start) {
-            if (!host.isHost) begin(myWhite = !msg.hostWhite, local = false, msg.minutes, msg.increment)
+            if (!host.isHost) {
+                current?.takeIf { it.paused && it.moves.isNotEmpty() }?.let { host.onAbandoned(it) }
+                begin(myWhite = !msg.hostWhite, local = false, msg.minutes, msg.increment, msg.id)
+            }
             return
         }
-        val g = current ?: return
+        if (msg is Msg.Resume) {
+            resumeWith(msg)
+            return
+        }
+        // nothing else counts until the other phone has shown it has the same game
+        val g = current?.takeIf { !it.paused } ?: return
         val running = g.over == null
         when (msg) {
             is Msg.Move -> if (running && !g.local && g.board.white != g.myWhite) {
                 val m = Board.parseUci(g.board, msg.uci)
                 if (m >= 0) play(m, remote = true)
             }
-            is Msg.Clock -> if (!host.isHost) clock.set(msg.white, msg.black)
             // their clock ran out, or they claim that mine did
-            Msg.Timeout -> if (running) finish(GameEnd(EndKind.TIMEOUT, whiteWins = g.myWhite))
-            Msg.Flag -> if (running) finish(GameEnd(EndKind.TIMEOUT, whiteWins = !g.myWhite))
+            Msg.Timeout -> if (running) finish(flagFall(g.board, winnerWhite = g.myWhite))
+            Msg.Flag -> if (running) finish(flagFall(g.board, winnerWhite = !g.myWhite))
             Msg.Resign -> if (running) finish(GameEnd(EndKind.RESIGN, whiteWins = g.myWhite))
             Msg.DrawOffer -> if (running) _state.value = g.copy(drawOffered = true)
             Msg.DrawAccept -> if (running && g.drawPending) finish(GameEnd(EndKind.AGREED, null))
@@ -290,7 +344,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
                 _state.value = g.copy(rematchTheirs = true)
                 maybeRematch()
             }
-            is Msg.Hi, is Msg.Start, Msg.Bye -> Unit
+            is Msg.Hi, is Msg.Start, is Msg.Resume, Msg.Bye -> Unit
         }
     }
 
@@ -364,13 +418,16 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         host.cue(Cue.MOVE)
     }
 
+    private fun flagFall(board: Board, winnerWhite: Boolean) =
+        GameEnd(EndKind.TIMEOUT, if (board.canMate(winnerWhite)) winnerWhite else null)
+
     private fun finish(end: GameEnd) {
         val g = current ?: return
         stopClock()
         cueAfter(200, endCue(g, end))
         _state.value = g.copy(
             over = end, selected = -1, targets = emptySet(), pendingPromo = null, drawOffered = false,
-            canClaimWin = false,
+            canClaimWin = false, paused = false,
         )
     }
 
@@ -403,7 +460,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         clockJob?.cancel()
         clockJob = scope.launch {
             while (true) {
-                delay(200)
+                delay(100)
                 if (!tick()) break
             }
         }
@@ -417,14 +474,23 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         val myFlag = g.local || g.board.white == g.myWhite
         if (moverLeft <= 0 && myFlag) {
             if (!g.local) host.send(Msg.Timeout)
-            finish(GameEnd(EndKind.TIMEOUT, whiteWins = !g.board.white))
+            finish(flagFall(g.board, winnerWhite = !g.board.white))
             return false
         }
         // each phone calls only its own flag; if theirs stays silent, offer the win
         val claim = !myFlag && moverLeft <= -CLAIM_AFTER_MS
+        if (myFlag && moverLeft in 1..LOW_TIME_MS) {
+            val second = g.moves.size * 100L + (moverLeft + 999) / 1000
+            if (second != lastTick) {
+                lastTick = second
+                host.cue(Cue.TICK)
+            }
+        }
         val w = shownTime(g, white = true)
         val b = shownTime(g, white = false)
-        if (w / 1000 != g.whiteMs / 1000 || b / 1000 != g.blackMs / 1000 || claim != g.canClaimWin) {
+        // tenths are shown in the last seconds, whole seconds before that
+        fun shown(ms: Long) = if (ms < LOW_TIME_MS) ms / 100 else 1000 + ms / 1000
+        if (shown(w) != shown(g.whiteMs) || shown(b) != shown(g.blackMs) || claim != g.canClaimWin) {
             _state.value = g.copy(whiteMs = w, blackMs = b, canClaimWin = claim)
         }
         return true
@@ -432,5 +498,6 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
 
     private companion object {
         const val CLAIM_AFTER_MS = 5_000L
+        const val LOW_TIME_MS = 10_000L
     }
 }

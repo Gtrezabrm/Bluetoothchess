@@ -33,10 +33,10 @@ import app.btchess.R
 internal fun ToggleChip(symbol: String, label: String, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(if (on) PanelHi else Panel)
-            .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

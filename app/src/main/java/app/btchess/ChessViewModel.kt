@@ -13,6 +13,9 @@ import app.btchess.bt.Link
 import app.btchess.bt.Peer
 import app.btchess.data.GameRecord
 import app.btchess.data.History
+import app.btchess.data.SavedGame
+import app.btchess.game.EndKind
+import app.btchess.game.GameEnd
 import app.btchess.data.Settings
 import app.btchess.game.GameController
 import app.btchess.game.GameUi
@@ -27,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -42,7 +46,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         UiState(
             name = settings.name, sound = settings.sound, vibrate = settings.vibrate,
             colorPref = settings.color, minutes = settings.minutes, inc = settings.increment,
-            history = History.load(app),
+            history = History.load(app), saved = SavedGame.load(app),
         ),
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -56,15 +60,16 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
     private var lobbyJob: Job? = null // scanning, or the host status line
     private var reviewBack = Screen.GAME
     private var savedSerial = 0
+    private var resuming = false // the link being attached is for a paused game
 
     init {
         viewModelScope.launch { // every finished game is written to the history once
-            games.state.collect { g ->
-                if (g?.over != null && savedSerial != games.serial) {
-                    savedSerial = games.serial
-                    save(g)
-                }
-            }
+            games.state.collect { g -> if (g?.over != null) saveOnce(g) }
+        }
+        viewModelScope.launch { // keep the unfinished game stored as it changes
+            games.state
+                .distinctUntilChangedBy { g -> g?.let { listOf(it.id, it.moves, it.paused, it.over) } }
+                .collect { persist() }
         }
     }
 
@@ -131,6 +136,11 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         _ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = session.host.status) }
         lobbyJob = viewModelScope.launch { // live status line on the waiting screen
             while (_ui.value.screen == Screen.HOST_WAIT) {
+                if (!session.host.isEnabled) { // Bluetooth was switched off: nobody can find us
+                    goHome()
+                    notify(R.string.bt_off)
+                    break
+                }
                 _ui.update { it.copy(hostStatus = session.host.status) }
                 delay(700)
             }
@@ -179,12 +189,60 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         _ui.update { it.copy(screen = Screen.HOME, connecting = false) }
     }
 
-    private fun leave() {
+    /** [deliberate] is false when the app is being closed: that is not giving up the game. */
+    private fun leave(deliberate: Boolean = true) {
+        persist()
         lobbyJob?.cancel()
         reviews.close()
         // tell the opponent this is on purpose, so their phone does not sit waiting for us
-        session.leave(farewell = if (games.current?.local == false) Msg.Bye else null)
+        val g = games.current
+        session.leave(farewell = if (deliberate && g != null && !g.local && !g.paused) Msg.Bye else null)
         games.close()
+    }
+
+    /** Leaving a two-phone game that has started is a loss, on both phones. */
+    fun forfeit() {
+        games.resign()
+        games.current?.let { if (it.over != null) saveOnce(it) }
+        persist()
+        goHome()
+    }
+
+    // ---------- the stored game ----------
+
+    fun persist() {
+        val g = games.current ?: return
+        val app = getApplication<Application>()
+        val now = games.snapshot(session.isHost, session.hostName)
+        // never delete another game's record: only the one that just ended or lost all its moves
+        if (now == null && _ui.value.saved?.id != g.id) return
+        SavedGame.store(app, now)
+        _ui.update { it.copy(saved = now) }
+    }
+
+    fun resumeSaved() {
+        val s = _ui.value.saved ?: return
+        leave()
+        // the role first: storing the restored game records it
+        if (!s.local) session.resume(s.isHost, s.hostName)
+        games.restore(s)
+    }
+
+    /** Gives up on the stored game; it goes to the history as unfinished, not as a loss. */
+    fun discardSaved() {
+        val s = _ui.value.saved ?: return
+        addRecord(
+            GameRecord(
+                System.currentTimeMillis(), if (s.local) "" else s.opponent, s.local, s.myWhite, "*",
+                EndKind.DISCONNECT.name, s.minutes, s.inc, s.moves,
+            ),
+        )
+        SavedGame.store(getApplication(), null)
+        _ui.update { it.copy(saved = null) }
+    }
+
+    override fun onAbandoned(game: GameUi) {
+        GameRecord.of(game.copy(over = GameEnd(EndKind.DISCONNECT, null)), System.currentTimeMillis())?.let(::addRecord)
     }
 
     // ---------- connection events ----------
@@ -193,14 +251,18 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
     override val plies: Int get() = games.current?.moves?.size ?: 0
 
     override fun onAttaching(peerName: String) {
-        games.opponent = if (games.current?.paused == true) games.current?.opponent.orEmpty() else peerName
+        resuming = games.current?.paused == true
+        if (!resuming) games.opponent = peerName
     }
 
     override fun onOpen(link: Link) {
         when {
-            // resume only when the right opponent says HI; drop whoever stays silent
-            games.current?.paused == true -> after(6_000) {
-                if (session.isCurrent(link) && games.current?.paused == true) session.reconnect()
+            // show which game we have; drop whoever cannot answer with the same one
+            resuming -> {
+                games.resumeMessage()?.let { session.send(it) }
+                after(6_000) {
+                    if (session.isCurrent(link) && games.current?.paused == true) session.reconnect()
+                }
             }
             session.isHost -> games.hostNewGame(_ui.value.colorPref, _ui.value.minutes, _ui.value.inc)
             // the host must send START right away; otherwise give up instead of hanging forever
@@ -217,23 +279,17 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     override fun onLine(line: String) {
         when (val msg = Msg.parse(line) ?: return) {
-            is Msg.Hi -> greet(msg.name)
-            Msg.Bye -> {
-                session.leave(farewell = null)
-                if (games.current == null) goJoin() else games.opponentLeft()
+            // while paused the name is only trusted once the game itself has matched
+            is Msg.Hi -> if (games.current?.paused != true && msg.name.isNotBlank()) games.opponent = msg.name
+            Msg.Bye -> when {
+                games.current?.paused == true -> session.reconnect()
+                else -> {
+                    session.leave(farewell = null)
+                    if (games.current == null) goJoin() else games.opponentLeft()
+                }
             }
             else -> games.receive(msg)
         }
-    }
-
-    private fun greet(name: String) {
-        val g = games.current
-        if (g?.paused == true && g.opponent.isNotBlank() && name != g.opponent) {
-            session.reconnect() // somebody else joined while we waited for our opponent
-            return
-        }
-        if (name.isNotBlank()) games.opponent = name
-        if (g?.paused == true) games.resume()
     }
 
     override fun onLost() {
@@ -250,13 +306,6 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
     }
 
     override fun onSilence(silent: Boolean) = games.setSlowLink(silent)
-
-    /** The player gives up waiting for the opponent to come back. */
-    fun endReconnect() {
-        if (games.current?.paused != true) return // they came back just now
-        session.leave(farewell = Msg.Bye) // a link may already be attached but not yet greeted
-        games.giveUp()
-    }
 
     // ---------- game ----------
 
@@ -277,7 +326,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
     fun onSquare(s: Int) = games.onSquare(s)
     fun choosePromotion(piece: Int) = games.choosePromotion(piece)
     fun cancelPromotion() = games.cancelPromotion()
-    fun resign() = games.resign()
+    fun resign() {
+        val offline = games.current?.paused == true
+        games.resign()
+        if (offline) { // stop searching: the game is decided
+            session.leave(farewell = null)
+            games.opponentLeft()
+        }
+    }
     fun offerDraw() = games.offerDraw()
     fun answerDraw(accept: Boolean) = games.answerDraw(accept)
     fun requestTakeback() = games.requestTakeback()
@@ -320,15 +376,20 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     fun openHistory() = _ui.update { it.copy(screen = Screen.HISTORY) }
 
-    private fun save(g: GameUi) {
-        val record = GameRecord.of(g, System.currentTimeMillis()) ?: return
+    private fun saveOnce(g: GameUi) {
+        if (savedSerial == games.serial) return
+        savedSerial = games.serial
+        GameRecord.of(g, System.currentTimeMillis())?.let(::addRecord)
+    }
+
+    private fun addRecord(record: GameRecord) {
         val list = (listOf(record) + _ui.value.history).take(History.MAX)
         _ui.update { it.copy(history = list) }
         viewModelScope.launch(Dispatchers.IO) { History.save(getApplication(), list) }
     }
 
     override fun onCleared() {
-        leave()
+        leave(deliberate = false)
         feedback.release()
     }
 }

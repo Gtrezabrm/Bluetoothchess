@@ -47,6 +47,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.btchess.R
+import app.btchess.data.SavedGame
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateOf
 
 @Composable
 fun LanguageSwitch(modifier: Modifier = Modifier) {
@@ -67,7 +72,7 @@ fun LanguageSwitch(modifier: Modifier = Modifier) {
                     .clickable(enabled = !on) {
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
                     }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
                     label,
@@ -83,12 +88,16 @@ fun LanguageSwitch(modifier: Modifier = Modifier) {
 @Composable
 private fun OptionRow(
     label: String,
+    action: (@Composable () -> Unit)? = null,
     items: List<Pair<String, String>>,
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
     Column {
-        Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            action?.invoke()
+        }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEachIndexed { i, (glyph, text) ->
@@ -104,8 +113,10 @@ private fun OptionRow(
                         .background(bg)
                         .border(1.dp, br, RoundedCornerShape(18.dp))
                         .clickable(interactionSource = src, indication = null) { onSelect(i) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     if (glyph.isNotEmpty()) Text(glyph, fontSize = 18.sp, color = if (on) Gold else Muted, fontFamily = FontFamily.Default)
                     Text(
@@ -133,7 +144,17 @@ fun HomeScreen(
     onJoin: () -> Unit,
     onLocal: () -> Unit,
     onHistory: () -> Unit,
+    saved: SavedGame?,
+    onResume: (SavedGame) -> Unit,
+    onDiscard: () -> Unit,
 ) {
+    var customTime by remember { mutableStateOf(false) }
+    if (customTime) {
+        TimeDialog(minutes, inc, onDismiss = { customTime = false }) { m, i ->
+            customTime = false
+            onTime(m, i)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         AppBackdrop(animated = true)
         Column(
@@ -161,6 +182,10 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             GoldDivider(Modifier.enter(2))
             Spacer(Modifier.height(14.dp))
+            if (saved != null) {
+                SavedCard(saved, onResume = { onResume(saved) }, onDiscard = onDiscard)
+                Spacer(Modifier.height(10.dp))
+            }
             Column(
                 Modifier
                     .enter(3)
@@ -193,10 +218,24 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(10.dp))
             val times = listOf(0 to 0, 1 to 0, 3 to 0, 3 to 2, 5 to 0, 10 to 0, 10 to 5)
+            val preset = times.indexOf(minutes to inc)
             OptionRow(
                 label = stringResource(R.string.time_label),
+                action = {
+                    Text(
+                        if (preset >= 0) stringResource(R.string.custom_time)
+                        else stringResource(R.string.custom_time_set, minutes, inc),
+                        color = Gold,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { customTime = true }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                },
                 items = times.map { (m, i) -> "" to (if (m == 0) "\u221E" else if (i == 0) "$m" else "$m+$i") },
-                selected = times.indexOf(minutes to inc).coerceAtLeast(0),
+                selected = preset,
                 onSelect = { onTime(times[it].first, times[it].second) },
             )
             Spacer(Modifier.height(14.dp))
@@ -233,6 +272,76 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onLocal, modifier = Modifier.enter(4)) { Text(stringResource(R.string.local_play)) }
                 TextButton(onClick = onHistory, modifier = Modifier.enter(4)) { Text(stringResource(R.string.history_btn)) }
+            }
+        }
+    }
+}
+
+/** The unfinished game, if any: continue it or let it go. */
+@Composable
+private fun SavedCard(s: SavedGame, onResume: () -> Unit, onDiscard: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Panel)
+            .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(
+            if (s.local) stringResource(R.string.saved_local, s.moves.size)
+            else stringResource(R.string.saved_with, s.opponent.ifBlank { stringResource(R.string.opponent) }, s.moves.size),
+            color = Ink,
+            fontSize = 14.sp,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.discard)) }
+            Button(onClick = onResume) { Text(stringResource(R.string.resume_game)) }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; onDiscard() }) { Text(stringResource(R.string.discard)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun TimeDialog(minutes: Int, inc: Int, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+    var m by remember { mutableStateOf(if (minutes > 0) minutes else 15) }
+    var i by remember { mutableStateOf(inc) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.custom_time)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Stepper(stringResource(R.string.custom_minutes), m, 1..180) { m = it }
+                Stepper(stringResource(R.string.custom_increment), i, 0..60) { i = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(m, i) }) { Text(stringResource(R.string.accept)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Column {
+        Text("$label: $value", fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (step in intArrayOf(-5, -1, 1, 5)) {
+                OutlinedButton(
+                    onClick = { onChange((value + step).coerceIn(range)) },
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text(if (step > 0) "+$step" else "$step") }
             }
         }
     }

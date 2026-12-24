@@ -124,43 +124,47 @@ fun GameScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = { confirmResign = true }, shape = RoundedCornerShape(22.dp),
-                        modifier = Modifier.weight(1f).height(50.dp),
-                    ) { Text(stringResource(R.string.resign)) }
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                    ) { ActionLabel(stringResource(R.string.resign)) }
                     FilledTonalButton(
                         onClick = vm::requestTakeback,
                         enabled = !g.takebackPending && g.moves.isNotEmpty(),
                         shape = RoundedCornerShape(22.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                        modifier = Modifier.weight(1f).height(50.dp),
-                    ) { Text(stringResource(R.string.takeback), maxLines = 1, fontSize = 13.sp) }
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                    ) { ActionLabel(stringResource(R.string.takeback)) }
                     if (!g.local) {
                         FilledTonalButton(
                             onClick = vm::offerDraw, enabled = !g.drawPending,
                             shape = RoundedCornerShape(22.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            modifier = Modifier.weight(1f).height(50.dp),
-                        ) { Text(stringResource(R.string.offer_draw), maxLines = 1, fontSize = 13.sp) }
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier.weight(1f).height(54.dp),
+                        ) { ActionLabel(stringResource(R.string.offer_draw)) }
                     }
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onHome, shape = RoundedCornerShape(22.dp),
-                        modifier = Modifier.weight(1f).height(50.dp),
-                    ) { Text(stringResource(R.string.back_home)) }
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                    ) { ActionLabel(stringResource(R.string.back_home)) }
                     if (g.moves.size >= 2) {
                         FilledTonalButton(
                             onClick = vm::openReview, shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier.weight(1f).height(50.dp),
-                        ) { Text(stringResource(R.string.review_btn), maxLines = 1, fontSize = 13.sp) }
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier.weight(1f).height(54.dp),
+                        ) { ActionLabel(stringResource(R.string.review_btn)) }
                     }
                     if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(
                             onClick = vm::rematch, enabled = !g.rematchMine,
                             shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier.weight(1f).height(50.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier.weight(1f).height(54.dp),
                         ) {
-                            Text(
+                            ActionLabel(
                                 stringResource(
                                     when {
                                         g.rematchMine -> R.string.rematch_waiting
@@ -176,5 +180,10 @@ fun GameScreen(
         }
     }
 
-    GameDialogs(vm, g, oppName, confirmResign, onCloseResign = { confirmResign = false }, showOver, onCloseOver = { showOver = false }, onHome)
+    GameDialogs(vm, g, oppName, confirmResign, onCloseResign = { confirmResign = false }, onAskResign = { confirmResign = true }, showOver, onCloseOver = { showOver = false }, onHome)
 }
+
+/** A button label that may wrap onto a second line instead of being cut off on narrow phones. */
+@Composable
+private fun ActionLabel(text: String) =
+    Text(text, maxLines = 2, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)

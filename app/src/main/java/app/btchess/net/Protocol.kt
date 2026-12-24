@@ -9,7 +9,7 @@ sealed class Msg {
     data class Hi(val name: String) : Msg()
 
     /** Host -> guest: begin a game. [minutes] 0 = no clock, [increment] seconds per move. */
-    data class Start(val hostWhite: Boolean, val minutes: Int, val increment: Int) : Msg()
+    data class Start(val hostWhite: Boolean, val minutes: Int, val increment: Int, val id: String) : Msg()
 
     data class Move(val uci: String) : Msg()
     object Resign : Msg()
@@ -35,15 +35,15 @@ sealed class Msg {
     object Need : Msg()
     data class All(val moves: List<String>) : Msg()
 
-    /** Host -> guest after a reconnect: remaining milliseconds. */
-    data class Clock(val white: Long, val black: Long) : Msg()
+    /** Both sides after a reconnect: which game this is, remaining milliseconds and the moves. */
+    data class Resume(val id: String, val white: Long, val black: Long, val moves: List<String>) : Msg()
 
     /** I left on purpose, do not try to reconnect. */
     object Bye : Msg()
 
     fun line(): String = when (this) {
         is Hi -> "HI|$name"
-        is Start -> "START|${if (hostWhite) 1 else 0}|$minutes|$increment"
+        is Start -> "START|${if (hostWhite) 1 else 0}|$minutes|$increment|$id"
         is Move -> "MV|$uci"
         Resign -> "RES"
         DrawOffer -> "DRW"
@@ -58,7 +58,7 @@ sealed class Msg {
         is Ping -> "PING|$plies"
         Need -> "NEED"
         is All -> "ALL|" + moves.joinToString(",")
-        is Clock -> "CLK|$white|$black"
+        is Resume -> "RSM|$id|$white|$black|" + moves.joinToString(",")
         Bye -> "BYE"
     }
 
@@ -71,7 +71,9 @@ sealed class Msg {
             fun long(i: Int) = f.getOrNull(i)?.toLongOrNull()
             return when (parts[0]) {
                 "HI" -> Hi(arg.take(24))
-                "START" -> Start(f[0] == "1", (int(1) ?: 0).coerceIn(0, 180), (int(2) ?: 0).coerceIn(0, 60))
+                "START" -> Start(
+                    f[0] == "1", (int(1) ?: 0).coerceIn(0, 180), (int(2) ?: 0).coerceIn(0, 60), f.getOrNull(3).orEmpty(),
+                )
                 "MV" -> Move(arg)
                 "RES" -> Resign
                 "DRW" -> DrawOffer
@@ -86,7 +88,10 @@ sealed class Msg {
                 "PING" -> Ping(int(0) ?: return null)
                 "NEED" -> Need
                 "ALL" -> All(arg.split(",").filter { it.isNotEmpty() })
-                "CLK" -> Clock(long(0) ?: return null, long(1) ?: return null)
+                "RSM" -> Resume(
+                    f[0], long(1) ?: return null, long(2) ?: return null,
+                    f.getOrNull(3).orEmpty().split(",").filter { it.isNotEmpty() },
+                )
                 "BYE" -> Bye
                 else -> null
             }

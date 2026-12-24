@@ -49,7 +49,7 @@
     <string name="promote_title">ارتقای پیاده به…</string>
 
     <string name="leave_title">ترک بازی؟</string>
-    <string name="leave_body">بازی تمام می‌شود و ارتباط حریف قطع خواهد شد.</string>
+    <string name="leave_body">ترک بازی باخت حساب می‌شود. مطمئنید؟</string>
     <string name="leave">خروج</string>
     <string name="stay">ماندن</string>
 
@@ -110,8 +110,7 @@
     <string name="history_empty">بازی‌های تمام‌شده اینجا نشان داده می‌شوند.</string>
     <string name="rotate">چرخش</string>
     <string name="reconnect_title">اتصال قطع شد</string>
-    <string name="reconnect_body">در حال پیدا کردن دوبارهٔ حریف. بازی و ساعت‌ها متوقف است. دو گوشی را نزدیک هم نگه دار و بلوتوث را روشن بگذار.</string>
-    <string name="end_game">پایان بازی</string>
+    <string name="reconnect_body">در حال پیدا کردن حریف. بازی و ساعت‌ها متوقف‌اند. اگر برنامهٔ حریف بسته شده، باید آن را باز کند و «ادامه بازی» را بزند. دو گوشی نزدیک و بلوتوث روشن باشد.</string>
     <string name="won_n">برد</string>
     <string name="draw_n">مساوی</string>
     <string name="lost_n">باخت</string>
@@ -135,4 +134,16 @@
     <string name="piece_queen">وزیر</string>
     <string name="piece_king">شاه</string>
     <string name="claim_win">وقت حریف تمام شده: ادعای برد</string>
+    <string name="reason_timeout_draw">زمان تمام شد، ولی حریف مهرهٔ کافی برای مات کردن ندارد.</string>
+    <string name="continue_later">بعداً ادامه می‌دهم</string>
+    <string name="resume_game">ادامه بازی</string>
+    <string name="discard">کنار گذاشتن</string>
+    <string name="saved_with">بازی نیمه‌تمام با %1$s · حرکت‌ها: %2$d</string>
+    <string name="saved_local">بازی نیمه‌تمام روی همین گوشی · حرکت‌ها: %1$d</string>
+    <string name="discard_title">این بازی کنار گذاشته شود؟</string>
+    <string name="discard_body">در تاریخچه با عنوان «نیمه‌تمام» می‌ماند.</string>
+    <string name="custom_time">دلخواه</string>
+    <string name="custom_time_set">دلخواه: %1$d+%2$d</string>
+    <string name="custom_minutes">دقیقه</string>
+    <string name="custom_increment">ثانیهٔ افزوده بعد از هر حرکت</string>
 </resources>

@@ -2,6 +2,7 @@ package app.btchess.ui
 
 import app.btchess.game.GameUi
 import app.btchess.game.EndKind
+import app.btchess.game.GameEnd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +42,8 @@ internal fun resultTitle(g: GameUi): String {
 }
 
 @Composable
-internal fun resultReason(kind: EndKind): String = stringResource(
-    when (kind) {
+internal fun resultReason(end: GameEnd): String = stringResource(
+    when (end.kind) {
         EndKind.CHECKMATE -> R.string.reason_checkmate
         EndKind.STALEMATE -> R.string.reason_stalemate
         EndKind.RESIGN -> R.string.reason_resign
@@ -51,7 +52,7 @@ internal fun resultReason(kind: EndKind): String = stringResource(
         EndKind.MATERIAL -> R.string.reason_material
         EndKind.REPETITION -> R.string.reason_repetition
         EndKind.DISCONNECT -> R.string.reason_disconnect
-        EndKind.TIMEOUT -> R.string.reason_timeout
+        EndKind.TIMEOUT -> if (end.whiteWins == null) R.string.reason_timeout_draw else R.string.reason_timeout
     },
 )
 
@@ -63,12 +64,13 @@ internal fun GameDialogs(
     oppName: String,
     confirmResign: Boolean,
     onCloseResign: () -> Unit,
+    onAskResign: () -> Unit,
     showOver: Boolean,
     onCloseOver: () -> Unit,
     onHome: () -> Unit,
 ) {
     val over = g.over != null
-    if (g.paused) {
+    if (g.paused && !confirmResign) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.reconnect_title)) },
@@ -79,7 +81,8 @@ internal fun GameDialogs(
                     androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                 }
             },
-            confirmButton = { TextButton(onClick = vm::endReconnect) { Text(stringResource(R.string.end_game)) } },
+            confirmButton = { TextButton(onClick = onHome) { Text(stringResource(R.string.continue_later)) } },
+            dismissButton = { TextButton(onClick = onAskResign) { Text(stringResource(R.string.resign)) } },
         )
     }
     if (confirmResign) {
@@ -148,7 +151,7 @@ internal fun GameDialogs(
         AlertDialog(
             onDismissRequest = { onCloseOver() },
             title = { Text(resultTitle(g), fontWeight = FontWeight.Bold) },
-            text = { Text(resultReason(end.kind)) },
+            text = { Text(resultReason(end)) },
             confirmButton = {
                 if (end.kind != EndKind.DISCONNECT && !g.opponentGone) {
                     TextButton(onClick = { onCloseOver(); vm.rematch() }, enabled = !g.rematchMine) {

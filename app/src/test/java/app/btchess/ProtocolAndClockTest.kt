@@ -10,9 +10,9 @@ class ProtocolAndClockTest {
     @Test
     fun everyMessageSurvivesTheWire() {
         val all = listOf(
-            Msg.Hi("a|b"), Msg.Start(true, 10, 5), Msg.Move("e7e8q"), Msg.Resign, Msg.DrawOffer, Msg.DrawAccept,
+            Msg.Hi("a|b"), Msg.Start(true, 10, 5, "a1f"), Msg.Move("e7e8q"), Msg.Resign, Msg.DrawOffer, Msg.DrawAccept,
             Msg.DrawDecline, Msg.TakebackAsk(2, 7), Msg.TakebackAccept(1, 3), Msg.TakebackDecline, Msg.Rematch,
-            Msg.Timeout, Msg.Flag, Msg.Ping(4), Msg.Need, Msg.All(listOf("e2e4", "e7e5")), Msg.Clock(1000, -5), Msg.Bye,
+            Msg.Timeout, Msg.Flag, Msg.Ping(4), Msg.Need, Msg.All(listOf("e2e4", "e7e5")), Msg.Resume("a1f", 1000, -5, listOf("e2e4")), Msg.Resume("a1f", 0, 0, emptyList()), Msg.Bye,
         )
         for (m in all) assertEquals(m, Msg.parse(m.line()))
     }
@@ -21,7 +21,7 @@ class ProtocolAndClockTest {
     fun badInputIsIgnored() {
         assertNull(Msg.parse("XYZ|1"))
         assertNull(Msg.parse("TKB|x|1"))
-        assertEquals(Msg.Start(false, 180, 0), Msg.parse("START|0|999"))
+        assertEquals(Msg.Start(false, 180, 0, ""), Msg.parse("START|0|999"))
     }
 
     @Test

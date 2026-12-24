@@ -327,6 +327,36 @@ public final class Board {
         return ONGOING;
     }
 
+    /**
+     * Could this side still checkmate by any series of legal moves (FIDE 6.9)? Decided by material:
+     * a fallen flag against a side that cannot is a draw.
+     */
+    public boolean canMate(boolean forWhite) {
+        int knights = 0, ownColours = 0, theirColours = 0;
+        int theirKnights = 0, theirPawns = 0, theirRooks = 0, theirBishops = 0;
+        for (int i = 0; i < 64; i++) {
+            int t = Math.abs(sq[i]);
+            if (t == EMPTY || t == K) continue;
+            int colour = 1 << (((i >> 3) + i) & 1);
+            if ((sq[i] > 0) == forWhite) {
+                if (t == P || t == R || t == Q) return true;
+                if (t == N) knights++;
+                if (t == B) ownColours |= colour;
+            } else {
+                if (t == N) theirKnights++;
+                if (t == P) theirPawns++;
+                if (t == R) theirRooks++;
+                if (t == B) { theirBishops++; theirColours |= colour; }
+            }
+        }
+        if (knights == 0 && ownColours == 0) return false;
+        if (knights >= 2 || (knights == 1 && ownColours != 0) || ownColours == 3) return true;
+        // a single knight needs one of the opponent's own pieces to block their king (a queen never helps)
+        if (knights == 1) return theirKnights + theirPawns + theirRooks + theirBishops > 0;
+        // bishops of one colour need a knight, a pawn or a bishop of the other colour
+        return theirKnights > 0 || theirPawns > 0 || (theirColours & ~ownColours) != 0;
+    }
+
     private boolean insufficient() {
         int minors = 0, bishopColours = 0;
         boolean knight = false;

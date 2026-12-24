@@ -57,7 +57,17 @@ class BleClient(context: Context) {
     }
 
     /** Connects to a listed host. Null on failure; [log] receives the reasons. */
-    suspend fun connect(p: Peer, log: (String) -> Unit): Link? = withContext(Dispatchers.IO) {
+    suspend fun connect(p: Peer, log: (String) -> Unit): Link? {
+        var made: Link? = null
+        return try {
+            open(p, log) { made = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            made?.close() // cancelled just as it succeeded: the result never reaches the caller
+            throw e
+        }
+    }
+
+    private suspend fun open(p: Peer, log: (String) -> Unit, keep: (Link) -> Unit): Link? = withContext(Dispatchers.IO) {
         for (attempt in 1..2) {
             val link = ClientLink(p.name)
             val ready = CompletableDeferred<Boolean>()
@@ -129,7 +139,10 @@ class BleClient(context: Context) {
                 link.close()
                 throw e
             }
-            if (ok) return@withContext link
+            if (ok) {
+                keep(link)
+                return@withContext link
+            }
             log("attempt $attempt failed")
             link.close()
             delay(600)
