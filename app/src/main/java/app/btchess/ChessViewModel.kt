@@ -102,7 +102,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), GameActions {
         games.current?.let { settings.autoFlip = it.autoFlip }
     }
 
-    private fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
+    fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
     fun clearNotice() = _ui.update { it.copy(notice = null) }
 
     // ---------- lobby and game ----------
