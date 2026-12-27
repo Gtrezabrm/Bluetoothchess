@@ -1,8 +1,5 @@
 package app.btchess.game
 
-import android.os.SystemClock
-import app.btchess.R
-import app.btchess.audio.Cue
 import app.btchess.data.SavedGame
 import app.btchess.engine.Board
 import app.btchess.net.Msg
@@ -17,12 +14,16 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /** The game being played: moves, clocks, offers, and what the opponent's messages do to it. */
-class GameController(private val scope: CoroutineScope, private val host: Host) {
+class GameController(
+    private val scope: CoroutineScope,
+    private val host: Host,
+    now: () -> Long, // milliseconds that only move forward
+) {
     interface Host {
         val isHost: Boolean
         val autoFlip: Boolean
         fun send(msg: Msg)
-        fun notify(res: Int)
+        fun notify(notice: Notice)
         fun cue(cue: Cue)
         fun onGameStarted()
     }
@@ -41,7 +42,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
             _state.update { it?.copy(opponent = value) }
         }
 
-    private val clock = GameClock { SystemClock.elapsedRealtime() }
+    private val clock = GameClock(now)
     private var clockJob: Job? = null
     private var keys = mutableListOf<String>()
     private var lastTick = -1L // the low-time second already sounded
@@ -219,7 +220,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         if (g.local || g.drawPending) return
         _state.value = g.copy(drawPending = true)
         host.send(Msg.DrawOffer)
-        host.notify(R.string.draw_sent)
+        host.notify(Notice.DRAW_SENT)
     }
 
     fun answerDraw(accept: Boolean) {
@@ -243,13 +244,13 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
         }
         val n = if (g.board.white == g.myWhite) 2 else 1
         if (n > g.moves.size) {
-            host.notify(R.string.takeback_none)
+            host.notify(Notice.TAKEBACK_NONE)
             return
         }
         if (g.takebackPending) return
         _state.value = g.copy(takebackPending = true)
         host.send(Msg.TakebackAsk(n, g.moves.size))
-        host.notify(R.string.takeback_sent)
+        host.notify(Notice.TAKEBACK_SENT)
     }
 
     fun answerTakeback(accept: Boolean) {
@@ -320,7 +321,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
             Msg.DrawAccept -> if (running && g.drawPending) finish(GameEnd(EndKind.AGREED, null))
             Msg.DrawDecline -> {
                 _state.value = g.copy(drawPending = false)
-                host.notify(R.string.draw_declined)
+                host.notify(Notice.DRAW_DECLINED)
             }
             is Msg.TakebackAsk -> if (running && msg.plies in 1..2 && msg.size == g.moves.size && msg.plies <= msg.size) {
                 _state.value = g.copy(takebackOffered = msg.plies)
@@ -331,7 +332,7 @@ class GameController(private val scope: CoroutineScope, private val host: Host) 
                 if (running && g.takebackPending && msg.size == g.moves.size && msg.plies in 1..msg.size) undo(msg.plies)
             Msg.TakebackDecline -> {
                 _state.value = g.copy(takebackPending = false)
-                host.notify(R.string.takeback_declined)
+                host.notify(Notice.TAKEBACK_DECLINED)
             }
             is Msg.Ping -> if (!g.local && running && msg.plies > g.moves.size) host.send(Msg.Need) // a move got lost
             Msg.Need -> if (!g.local && g.moves.isNotEmpty()) host.send(Msg.All(g.moves.map { Board.uci(it) }))

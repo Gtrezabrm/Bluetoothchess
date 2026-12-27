@@ -16,6 +16,6 @@ interface Link {
 data class Peer(
     val name: String,
     val address: String,
-    val device: BluetoothDevice,
+    val device: BluetoothDevice?, // null only in tests
     val rssi: Int = Int.MIN_VALUE,
 )

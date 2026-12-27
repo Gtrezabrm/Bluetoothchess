@@ -1,4 +1,5 @@
-package app.btchess
+package app.btchess.match
+
 
 import androidx.annotation.StringRes
 import app.btchess.bt.Peer

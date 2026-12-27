@@ -1,77 +1,65 @@
 package app.btchess
 
-import app.btchess.ui.GameActions
-import app.btchess.game.toRecord
-import app.btchess.data.GameStore
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
-import android.util.Log
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.btchess.audio.Cue
 import app.btchess.audio.Feedback
-import app.btchess.bt.Link
+import app.btchess.bt.BleRadio
 import app.btchess.bt.Peer
+import app.btchess.data.FileDisk
 import app.btchess.data.GameRecord
+import app.btchess.data.GameStore
 import app.btchess.data.Settings
-import app.btchess.game.GameController
+import app.btchess.game.Cue
 import app.btchess.game.GameUi
 import app.btchess.game.Replay
-import app.btchess.net.Msg
-import app.btchess.net.Session
+import app.btchess.match.Match
+import app.btchess.match.Screen
+import app.btchess.match.UiState
 import app.btchess.review.ReviewController
 import app.btchess.review.ReviewState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import app.btchess.ui.GameActions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
- * Wires the screens to the three parts that do the work: [Session] (the link to the opponent),
- * [GameController] (the game) and [ReviewController] (analysis). Navigation and settings live here.
+ * The Android side: builds the parts and connects the screens to them. Settings, sound, review and
+ * history navigation live here; playing against another phone is [Match]'s job.
  */
-class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, GameController.Host, GameActions {
+class ChessViewModel(app: Application) : AndroidViewModel(app), GameActions {
     private val settings = Settings(app)
     private val feedback = Feedback(app)
-    private val store = GameStore(app, viewModelScope)
 
     private val _ui = MutableStateFlow(
         UiState(
             name = settings.name, sound = settings.sound, vibrate = settings.vibrate,
             colorPref = settings.color, minutes = settings.minutes, inc = settings.increment,
-            history = store.history, saved = store.saved,
-                    ),
+        ),
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
-    private val session = Session(app, viewModelScope, this)
-    private val games = GameController(viewModelScope, this)
     private val reviews = ReviewController(viewModelScope)
-    val game: StateFlow<GameUi?> get() = games.state
+    private val match = Match(
+        scope = viewModelScope,
+        ui = _ui,
+        radio = BleRadio(app),
+        store = GameStore(FileDisk(app), viewModelScope),
+        now = SystemClock::elapsedRealtime,
+        playCue = { feedback.play(it, _ui.value.sound, _ui.value.vibrate) },
+        prefersAutoFlip = { settings.autoFlip },
+        closeReview = reviews::close,
+    )
+    private val games get() = match.games
+    val game: StateFlow<GameUi?> get() = match.game
     val review: StateFlow<ReviewState?> get() = reviews.state
 
-    private var lobbyJob: Job? = null // scanning, or the host status line
     private var reviewBack = Screen.GAME
-    private var savedSerial = 0
-    private var resuming = false // the link being attached is for a paused game
-
-    init {
-        viewModelScope.launch { // every finished game is written to the history once
-            games.state.collect { g -> if (g?.over != null) saveOnce(g) }
-        }
-        viewModelScope.launch { // keep the unfinished game stored as it changes
-            games.state
-                .distinctUntilChangedBy { g -> g?.let { listOf(it.id, it.moves, it.paused, it.over) } }
-                .collect { persist() }
-        }
-    }
 
     // ---------- settings ----------
 
@@ -114,212 +102,26 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         games.current?.let { settings.autoFlip = it.autoFlip }
     }
 
-    override fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
+    private fun notify(@StringRes res: Int) = _ui.update { it.copy(notice = res) }
     fun clearNotice() = _ui.update { it.copy(notice = null) }
 
-    // ---------- lobby ----------
+    // ---------- lobby and game ----------
 
-    fun startHosting() {
-        leave()
-        val started = session.startHosting(onFailed = {
-            if (_ui.value.screen == Screen.HOST_WAIT) {
-                _ui.update { it.copy(screen = Screen.HOME, notice = R.string.host_failed) }
-            }
-        })
-        if (!started) {
-            val why = getApplication<Application>().resources.getResourceEntryName(session.host.status)
-            Log.w("BtChess", "hosting failed: $why")
-            goHome()
-            notify(R.string.host_failed)
-            return
-        }
-        _ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = session.host.status) }
-        lobbyJob = viewModelScope.launch { // live status line on the waiting screen
-            while (_ui.value.screen == Screen.HOST_WAIT) {
-                if (!session.host.isEnabled) { // Bluetooth was switched off: nobody can find us
-                    goHome()
-                    notify(R.string.bt_off)
-                    break
-                }
-                _ui.update { it.copy(hostStatus = session.host.status) }
-                delay(700)
-            }
-        }
-    }
-
-    fun goJoin() {
-        leave()
-        session.becomeGuest()
-        _ui.update {
-            it.copy(
-                screen = Screen.JOIN, devices = emptyList(), diag = emptyList(), scanNote = null,
-                connecting = false, notice = null,
-            )
-        }
-        lobbyJob = viewModelScope.launch {
-            session.scan(::log, note = { res -> _ui.update { it.copy(scanNote = res) } })
-                .collect { list -> _ui.update { it.copy(devices = list) } }
-        }
-    }
-
-    private fun log(line: String) = _ui.update { it.copy(diag = (it.diag + line).takeLast(200)) }
-
-    fun rescan() = goJoin()
-
-    fun connectTo(p: Peer) {
-        lobbyJob?.cancel()
-        _ui.update { it.copy(connecting = true, probingName = p.name) }
-        session.connect(p, ::log, onFailed = { joinFailed() })
-    }
-
-    /** Back to the live list, with the reason shown. */
-    private fun joinFailed() {
-        goJoin()
-        notify(R.string.connect_failed)
-    }
-
-    fun startLocal() {
-        leave()
-        games.opponent = ""
-        games.begin(myWhite = true, local = true, _ui.value.minutes, _ui.value.inc)
-    }
-
-    fun goHome() {
-        leave()
-        _ui.update { it.copy(screen = Screen.HOME, connecting = false) }
-    }
-
-    /** [deliberate] is false when the app is being closed: that is not giving up the game. */
-    private fun leave(deliberate: Boolean = true) {
-        persist()
-        lobbyJob?.cancel()
-        reviews.close()
-        // tell the opponent this is on purpose, so their phone does not sit waiting for us
-        val g = games.current
-        session.leave(farewell = if (deliberate && g != null && !g.local && !g.paused) Msg.Bye else null)
-        games.close()
-    }
-
-    /** Leaving a two-phone game that has started is a loss, on both phones. */
-    fun forfeit() {
-        games.resign()
-        games.current?.let { if (it.over != null) saveOnce(it) }
-        persist()
-        goHome()
-    }
-
-    // ---------- the stored game ----------
-
-    fun persist() {
-        val g = games.current ?: return
-        store.keep(g.id, games.snapshot(session.isHost, session.hostName))
-        publishStore()
-    }
-
-    private fun publishStore() = _ui.update { it.copy(history = store.history, saved = store.saved) }
-
-    fun resumeSaved() {
-        val s = _ui.value.saved ?: return
-        leave()
-        // the role first: storing the restored game records it
-        if (!s.local) session.resume(s.isHost, s.hostName)
-        games.restore(s)
-    }
-
-    fun discardSaved() {
-        store.discard()
-        publishStore()
-    }
-
-    // ---------- connection events ----------
-
-    override val playerName: String get() = _ui.value.name
-    override val plies: Int get() = games.current?.moves?.size ?: 0
-
-    override fun onAttaching(peerName: String) {
-        resuming = games.current?.paused == true
-        if (!resuming) games.opponent = peerName
-    }
-
-    override fun onOpen(link: Link) {
-        when {
-            // show which game we have; drop whoever cannot answer with the same one
-            resuming -> {
-                games.resumeMessage()?.let { session.send(it) }
-                after(6_000) {
-                    if (session.isCurrent(link) && games.current?.paused == true) session.reconnect()
-                }
-            }
-            session.isHost -> games.hostNewGame(_ui.value.colorPref, _ui.value.minutes, _ui.value.inc)
-            // the host must send START right away; otherwise give up instead of hanging forever
-            else -> after(8_000) { if (session.isCurrent(link) && games.current == null) joinFailed() }
-        }
-    }
-
-    private fun after(ms: Long, block: () -> Unit) {
-        viewModelScope.launch {
-            delay(ms)
-            block()
-        }
-    }
-
-    override fun onLine(line: String) {
-        when (val msg = Msg.parse(line) ?: return) {
-            // while paused the name is only trusted once the game itself has matched
-            is Msg.Hi -> if (games.current?.paused != true && msg.name.isNotBlank()) games.opponent = msg.name
-            Msg.Bye -> when {
-                games.current?.paused == true -> session.reconnect()
-                else -> {
-                    session.leave(farewell = null)
-                    if (games.current == null) goJoin() else games.opponentLeft()
-                }
-            }
-            else -> games.receive(msg)
-        }
-    }
-
-    override fun onLost() {
-        val g = games.current
-        when {
-            g == null -> _ui.update { it.copy(connecting = false, screen = Screen.HOME, notice = R.string.connect_failed) }
-            g.local -> Unit
-            g.over != null -> games.opponentLeft()
-            else -> {
-                games.pause()
-                session.reconnect()
-            }
-        }
-    }
-
-    override fun onSilence(silent: Boolean) = games.setSlowLink(silent)
-
-    // ---------- game ----------
-
-    override val isHost: Boolean get() = session.isHost
-    override val autoFlip: Boolean get() = settings.autoFlip
-    override fun send(msg: Msg) = session.send(msg)
-
-    override fun cue(cue: Cue) {
-        val s = _ui.value
-        feedback.play(cue, s.sound, s.vibrate)
-    }
-
-    override fun onGameStarted() {
-        reviews.close()
-        _ui.update { it.copy(screen = Screen.GAME, connecting = false) }
-    }
+    fun startHosting() = match.startHosting()
+    fun goJoin() = match.goJoin()
+    fun rescan() = match.goJoin()
+    fun connectTo(p: Peer) = match.connectTo(p)
+    fun startLocal() = match.startLocal()
+    fun goHome() = match.goHome()
+    fun forfeit() = match.forfeit()
+    fun persist() = match.persist()
+    fun resumeSaved() = match.resumeSaved()
+    fun discardSaved() = match.discardSaved()
 
     override fun onSquare(s: Int) = games.onSquare(s)
     override fun choosePromotion(piece: Int) = games.choosePromotion(piece)
     override fun cancelPromotion() = games.cancelPromotion()
-    override fun resign() {
-        val offline = games.current?.paused == true
-        games.resign()
-        if (offline) { // stop searching: the game is decided
-            session.leave(farewell = null)
-            games.opponentLeft()
-        }
-    }
+    override fun resign() = match.resign()
     override fun offerDraw() = games.offerDraw()
     override fun answerDraw(accept: Boolean) = games.answerDraw(accept)
     override fun requestTakeback() = games.requestTakeback()
@@ -362,15 +164,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     fun openHistory() = _ui.update { it.copy(screen = Screen.HISTORY) }
 
-    private fun saveOnce(g: GameUi) {
-        if (savedSerial == games.serial) return
-        savedSerial = games.serial
-        store.add(g.toRecord(System.currentTimeMillis()) ?: return)
-        publishStore()
-    }
-
     override fun onCleared() {
-        leave(deliberate = false)
+        match.leave(deliberate = false)
         feedback.release()
     }
 }

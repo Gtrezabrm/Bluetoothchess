@@ -1,12 +1,8 @@
 package app.btchess.net
 
-import android.content.Context
-import android.os.SystemClock
-import app.btchess.bt.BleClient
-import app.btchess.bt.BleHost
-import app.btchess.bt.BleScanner
 import app.btchess.bt.Link
 import app.btchess.bt.Peer
+import app.btchess.bt.Radio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,7 +17,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The connection to the opponent: hosting, joining, heartbeat and reconnecting.
  * It knows nothing about chess. All calls and callbacks are on the main thread.
  */
-class Session(context: Context, private val scope: CoroutineScope, private val events: Events) {
+class Session(
+    private val radio: Radio,
+    private val scope: CoroutineScope,
+    private val events: Events,
+    private val now: () -> Long,
+) {
     interface Events {
         val playerName: String
 
@@ -39,11 +40,6 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         /** True when nothing has arrived for a while (only a warning, never closes). */
         fun onSilence(silent: Boolean)
     }
-
-    private val ctx = context.applicationContext
-    val host = BleHost(ctx)
-    private val scanner = BleScanner(ctx)
-    private val client = BleClient(ctx)
 
     var isHost = false
         private set
@@ -64,7 +60,7 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
     /** Starts hosting; false when Bluetooth refused. [onFailed] runs if it breaks while waiting. */
     fun startHosting(onFailed: () -> Unit): Boolean {
         isHost = true
-        val ready = host.start(events.playerName) ?: return false
+        val ready = radio.host(events.playerName) ?: return false
         job = scope.launch {
             val l = runCatching { ready.await() }.getOrNull()
             ensureActive() // left on purpose: not a failure
@@ -77,12 +73,12 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         isHost = false
     }
 
-    fun scan(log: (String) -> Unit, note: (Int) -> Unit) = scanner.scan(log, note)
+    fun scan(log: (String) -> Unit, note: (Int) -> Unit) = radio.scan(log, note)
 
     fun connect(p: Peer, log: (String) -> Unit, onFailed: () -> Unit) {
         hostName = p.name
         job = scope.launch {
-            val l = client.connect(p, log)
+            val l = radio.connect(p, log)
             if (l != null) attach(l) else onFailed()
         }
     }
@@ -95,7 +91,7 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
         if (farewell != null) link?.sendNow(farewell.line())
         link?.close()
         link = null
-        host.shutdown()
+        radio.stopHosting()
     }
 
     /** Looks for the opponent of a stored game, in the role we had then. */
@@ -117,18 +113,18 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
     /** Survives Bluetooth being switched off and on. */
     private suspend fun waitForGuest() {
         while (true) {
-            val ready = if (host.isEnabled) host.start(events.playerName) else null
+            val ready = if (radio.isOn) radio.host(events.playerName) else null
             if (ready == null) {
                 delay(2_000)
                 continue
             }
-            while (!ready.isCompleted && host.isEnabled) delay(1_000)
+            while (!ready.isCompleted && radio.isOn) delay(1_000)
             val l = if (ready.isCompleted) runCatching { ready.await() }.getOrNull() else null
             if (l != null) {
                 attach(l)
                 return
             }
-            host.shutdown()
+            radio.stopHosting()
             delay(2_000)
         }
     }
@@ -136,11 +132,11 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
     private suspend fun findHost() {
         while (true) {
             val peer = withTimeoutOrNull(15_000) {
-                scanner.scan(log = {}, note = {})
+                radio.scan(log = {}, note = {})
                     .map { list -> list.firstOrNull { it.name == hostName } }
                     .filterNotNull().first()
             }
-            val l = peer?.let { client.connect(it) {} }
+            val l = peer?.let { radio.connect(it) {} }
             if (l != null) {
                 attach(l)
                 return
@@ -151,7 +147,7 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
 
     private fun attach(l: Link) {
         link = l
-        lastRx = SystemClock.elapsedRealtime()
+        lastRx = now()
         events.onAttaching(l.remoteName)
         beat?.cancel()
         beat = scope.launch {
@@ -159,13 +155,13 @@ class Session(context: Context, private val scope: CoroutineScope, private val e
             while (link === l) {
                 delay(1_000)
                 if (++tick % 5 == 0) send(Msg.Ping(events.plies))
-                events.onSilence(SystemClock.elapsedRealtime() - lastRx > SILENCE_MS)
+                events.onSilence(now() - lastRx > SILENCE_MS)
             }
         }
         l.start(
             onLine = { line ->
                 scope.launch {
-                    lastRx = SystemClock.elapsedRealtime()
+                    lastRx = now()
                     events.onLine(line)
                 }
             },

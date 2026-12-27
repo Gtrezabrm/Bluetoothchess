@@ -1,11 +1,10 @@
 package app.btchess.audio
 
+import app.btchess.game.Cue
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import app.btchess.R
-
-enum class Cue { MOVE, CAPTURE, CHECK, CASTLE, TURN, WIN, LOSE, ILLEGAL, TICK }
 
 /** Game audio: its own SoundPool on the GAME stream, completely separate from notifications. */
 class GameSounds(context: Context) {

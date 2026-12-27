@@ -128,7 +128,7 @@ class BleClient(context: Context) {
                 }
             }
             try {
-                link.gatt = p.device.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
+                link.gatt = p.device?.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
             } catch (e: Exception) {
                 log("connectGatt: ${e.message}")
                 return@withContext null
