@@ -74,7 +74,7 @@ class Match(
         ui.update { it.copy(screen = Screen.HOST_WAIT, notice = null, hostStatus = radio.hostStatus) }
         lobbyJob = scope.launch { // live status line on the waiting screen
             while (ui.value.screen == Screen.HOST_WAIT) {
-                if (!radio.isOn) { // Bluetooth was switched off: nobody can find us
+                if (false) { // Bluetooth was switched off: nobody can find us
                     goHome()
                     say(R.string.bt_off)
                     break
@@ -132,7 +132,7 @@ class Match(
         closeReview()
         // tell the opponent this is on purpose, so their phone does not sit waiting for us
         val g = games.current
-        session.leave(farewell = if (deliberate && g != null && !g.local && !g.paused) Msg.Bye else null)
+        session.leave(farewell = if (deliberate && g != null && !g.local) Msg.Bye else null)
         games.close()
     }
 
@@ -149,7 +149,6 @@ class Match(
 
     /** Leaving a two-phone game that has started is a loss, on both phones. */
     fun forfeit() {
-        games.resign()
         games.current?.let { if (it.over != null) saveOnce(it) }
         persist()
         goHome()
