@@ -316,6 +316,19 @@ class MatchTest {
     }
 
     @Test
+    fun aMoveLostOnTheWayArrivesAfterTheResume() = twoPhones { air ->
+        val (ann, bob) = table(air)
+        ann.match.games.onSquare(12) // e2
+        ann.match.games.onSquare(28) // e4
+        air.cut() // before the move is across
+        elapse(30_000)
+        assertTrue(!bob.game.paused)
+        assertEquals("e4", bob.moves())
+        bob.play("e7e5")
+        assertEquals("e4 e5", ann.moves())
+    }
+
+    @Test
     fun goingBackWhileConnectingLeavesNothingBehind() = twoPhones { air ->
         val ann = Phone(this, air, "Ann")
         val bob = Phone(this, air, "Bob")

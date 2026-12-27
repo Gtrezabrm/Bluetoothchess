@@ -8,6 +8,7 @@ import app.btchess.data.GameRecord
 import app.btchess.data.SavedGame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -41,29 +42,38 @@ class Air(val scope: CoroutineScope) {
         private var onLine: ((String) -> Unit)? = null
         private var onClosed: (() -> Unit)? = null
         private val early = ArrayList<String>()
+        private var lostBeforeStart = false
+        private val queued = ArrayList<Job>() // lines not yet across
 
         override fun start(onLine: (String) -> Unit, onClosed: () -> Unit) {
             this.onLine = onLine
             this.onClosed = onClosed
             early.toList().forEach(onLine)
             early.clear()
+            if (lostBeforeStart) onClosed()
         }
 
         override fun send(line: String) {
             if (!open || owner.muted) return
             val to = other
-            scope.launch {
+            queued += scope.launch {
                 delay(5)
-                if (to.open) to.onLine?.invoke(line) ?: to.early.add(line).let {}
+                if (!to.open) return@launch
+                val receive = to.onLine
+                if (receive != null) receive(line) else to.early.add(line)
             }
         }
 
-        override fun sendNow(line: String) = send(line)
+        override fun sendNow(line: String) {
+            send(line)
+            queued.clear() // waited for: a close can no longer drop it
+        }
 
-        /** Our own close: only the other side hears about it, after the lines already sent. */
+        /** Our own close: like the real link, lines still waiting to be written are dropped. */
         override fun close() {
             if (!open) return
             open = false
+            queued.forEach { it.cancel() }
             val to = other
             scope.launch {
                 delay(5)
@@ -74,7 +84,8 @@ class Air(val scope: CoroutineScope) {
         fun lost() {
             if (!open) return
             open = false
-            onClosed?.invoke()
+            val closed = onClosed
+            if (closed != null) closed() else lostBeforeStart = true
         }
     }
 
@@ -94,7 +105,7 @@ class Air(val scope: CoroutineScope) {
             private set
         override val hostStatus = 0
 
-        /** The phone is connected but its messages no longer get out. */
+        /** The app on this phone has frozen: the radio link stays up, nothing is said. */
         var muted = false
 
         fun switchOff() {
