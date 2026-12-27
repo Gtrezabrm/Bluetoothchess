@@ -26,7 +26,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -94,13 +93,7 @@ fun ReviewScreen(
             Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.review_title), fontWeight = FontWeight.Bold, color = Ink)
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(64.dp))
-            }
+            ScreenHeader(stringResource(R.string.review_title), onBack)
             if (res == null) {
                 LinearProgressIndicator(
                     progress = { rv.done.toFloat() / rv.total.coerceAtLeast(1) },

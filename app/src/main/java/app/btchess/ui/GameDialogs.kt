@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.btchess.ChessViewModel
 import app.btchess.R
 import app.btchess.engine.Board
 
@@ -59,7 +58,7 @@ internal fun resultReason(end: GameEnd): String = stringResource(
 /** Every dialog the game screen can show. */
 @Composable
 internal fun GameDialogs(
-    vm: ChessViewModel,
+    actions: GameActions,
     g: GameUi,
     oppName: String,
     confirmResign: Boolean,
@@ -91,7 +90,7 @@ internal fun GameDialogs(
             title = { Text(stringResource(R.string.resign_title)) },
             text = { Text(stringResource(R.string.resign_body)) },
             confirmButton = {
-                TextButton(onClick = { onCloseResign(); vm.resign() }) { Text(stringResource(R.string.resign)) }
+                TextButton(onClick = { onCloseResign(); actions.resign() }) { Text(stringResource(R.string.resign)) }
             },
             dismissButton = {
                 TextButton(onClick = { onCloseResign() }) { Text(stringResource(R.string.cancel)) }
@@ -102,7 +101,7 @@ internal fun GameDialogs(
     // promotion chooser
     g.pendingPromo?.let {
         AlertDialog(
-            onDismissRequest = vm::cancelPromotion,
+            onDismissRequest = actions::cancelPromotion,
             title = { Text(stringResource(R.string.promote_title)) },
             text = {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -113,14 +112,14 @@ internal fun GameDialogs(
                                 .size(58.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(BoardDark)
-                                .clickable { vm.choosePromotion(t) },
+                                .clickable { actions.choosePromotion(t) },
                             contentAlignment = Alignment.Center,
                         ) { PieceGlyph(t, white, 38f) }
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = vm::cancelPromotion) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = actions::cancelPromotion) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -130,8 +129,8 @@ internal fun GameDialogs(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.draw_offered_title)) },
             text = { Text(stringResource(R.string.draw_offered_body, oppName)) },
-            confirmButton = { TextButton(onClick = { vm.answerDraw(true) }) { Text(stringResource(R.string.accept)) } },
-            dismissButton = { TextButton(onClick = { vm.answerDraw(false) }) { Text(stringResource(R.string.decline)) } },
+            confirmButton = { TextButton(onClick = { actions.answerDraw(true) }) { Text(stringResource(R.string.accept)) } },
+            dismissButton = { TextButton(onClick = { actions.answerDraw(false) }) { Text(stringResource(R.string.decline)) } },
         )
     }
 
@@ -140,8 +139,8 @@ internal fun GameDialogs(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.takeback_title)) },
             text = { Text(stringResource(R.string.takeback_body, oppName)) },
-            confirmButton = { TextButton(onClick = { vm.answerTakeback(true) }) { Text(stringResource(R.string.accept)) } },
-            dismissButton = { TextButton(onClick = { vm.answerTakeback(false) }) { Text(stringResource(R.string.decline)) } },
+            confirmButton = { TextButton(onClick = { actions.answerTakeback(true) }) { Text(stringResource(R.string.accept)) } },
+            dismissButton = { TextButton(onClick = { actions.answerTakeback(false) }) { Text(stringResource(R.string.decline)) } },
         )
     }
 
@@ -154,7 +153,7 @@ internal fun GameDialogs(
             text = { Text(resultReason(end)) },
             confirmButton = {
                 if (end.kind != EndKind.DISCONNECT && !g.opponentGone) {
-                    TextButton(onClick = { onCloseOver(); vm.rematch() }, enabled = !g.rematchMine) {
+                    TextButton(onClick = { onCloseOver(); actions.rematch() }, enabled = !g.rematchMine) {
                         Text(stringResource(R.string.rematch))
                     }
                 } else {

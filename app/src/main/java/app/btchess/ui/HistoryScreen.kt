@@ -1,5 +1,9 @@
 package app.btchess.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import app.btchess.data.GameRecord
 import app.btchess.data.History
 import android.content.Intent
@@ -46,23 +50,24 @@ fun HistoryScreen(
     Box(Modifier.fillMaxSize()) {
         AppBackdrop()
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-                Text(
-                    stringResource(R.string.history_title), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = Ink,
-                )
-            }
+            ScreenHeader(stringResource(R.string.history_title), onBack)
             if (history.isEmpty()) {
-                Spacer(Modifier.height(40.dp))
-                Text(stringResource(R.string.history_empty), color = Muted, modifier = Modifier.fillMaxWidth())
+                Column(
+                    Modifier.fillMaxSize().padding(Space.xl),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Logo(72)
+                    Spacer(Modifier.height(Space.l))
+                    Text(stringResource(R.string.history_empty), color = Muted, textAlign = TextAlign.Center)
+                }
                 return@Column
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn {
                 if (tallies.isNotEmpty()) {
                     item {
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(14.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.panel)).background(Panel).padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(stringResource(R.string.stats_title), color = Gold, style = MaterialTheme.typography.labelLarge)
@@ -89,10 +94,12 @@ fun HistoryScreen(
                     }
                     val col = when (mine) { 1 -> Teal; -1 -> Danger; else -> Gold }
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel)
-                            .clickable { onOpen(r) }.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.row))
+                            .clickable { onOpen(r) }.padding(vertical = Space.s),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Box(Modifier.size(width = 3.dp, height = 34.dp).clip(RoundedCornerShape(2.dp)).background(col))
+                        Spacer(Modifier.width(Space.m))
                         Column(Modifier.weight(1f)) {
                             Text(r.opponent.ifBlank { stringResource(R.string.one_phone) }, color = Ink, maxLines = 1, fontWeight = FontWeight.SemiBold)
                             Text(
@@ -108,6 +115,7 @@ fun HistoryScreen(
                             ctx.startActivity(Intent.createChooser(send, null))
                         }) { Text("PGN") }
                     }
+                    HorizontalDivider(color = Gold.copy(alpha = 0.14f))
                 }
             }
         }

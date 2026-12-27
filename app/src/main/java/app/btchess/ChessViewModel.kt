@@ -1,5 +1,8 @@
 package app.btchess
 
+import app.btchess.ui.GameActions
+import app.btchess.game.toRecord
+import app.btchess.data.GameStore
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
@@ -12,9 +15,6 @@ import app.btchess.audio.Feedback
 import app.btchess.bt.Link
 import app.btchess.bt.Peer
 import app.btchess.data.GameRecord
-import app.btchess.data.History
-import app.btchess.data.SavedGame
-import app.btchess.game.EndKind
 import app.btchess.data.Settings
 import app.btchess.game.GameController
 import app.btchess.game.GameUi
@@ -37,16 +37,17 @@ import kotlinx.coroutines.launch
  * Wires the screens to the three parts that do the work: [Session] (the link to the opponent),
  * [GameController] (the game) and [ReviewController] (analysis). Navigation and settings live here.
  */
-class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, GameController.Host {
+class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, GameController.Host, GameActions {
     private val settings = Settings(app)
     private val feedback = Feedback(app)
+    private val store = GameStore(app, viewModelScope)
 
     private val _ui = MutableStateFlow(
         UiState(
             name = settings.name, sound = settings.sound, vibrate = settings.vibrate,
             colorPref = settings.color, minutes = settings.minutes, inc = settings.increment,
-            history = History.load(app), saved = SavedGame.load(app),
-        ),
+            history = store.history, saved = store.saved,
+                    ),
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
@@ -91,7 +92,7 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         _ui.update { it.copy(minutes = minutes, inc = increment) }
     }
 
-    fun toggleSound() {
+    override fun toggleSound() {
         val on = !_ui.value.sound
         settings.sound = on
         _ui.update { it.copy(sound = on) }
@@ -101,14 +102,14 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) notify(R.string.volume_muted)
     }
 
-    fun toggleVibrate() {
+    override fun toggleVibrate() {
         val on = !_ui.value.vibrate
         settings.vibrate = on
         _ui.update { it.copy(vibrate = on) }
         if (on) feedback.play(Cue.CAPTURE, sound = false, vibrate = true) // feel it right away
     }
 
-    fun toggleFlip() {
+    override fun toggleFlip() {
         games.flip()
         games.current?.let { settings.autoFlip = it.autoFlip }
     }
@@ -211,15 +212,11 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
 
     fun persist() {
         val g = games.current ?: return
-        val app = getApplication<Application>()
-        val now = games.snapshot(session.isHost, session.hostName)
-        // never delete another game's record: only the one that just ended or lost all its moves
-        if (now == null && _ui.value.saved?.id != g.id) return
-        // only one game is kept: the one it replaces goes to the history as unfinished
-        _ui.value.saved?.let { old -> if (now != null && old.id != now.id) addUnfinished(old) }
-        SavedGame.store(app, now)
-        _ui.update { it.copy(saved = now) }
+        store.keep(g.id, games.snapshot(session.isHost, session.hostName))
+        publishStore()
     }
+
+    private fun publishStore() = _ui.update { it.copy(history = store.history, saved = store.saved) }
 
     fun resumeSaved() {
         val s = _ui.value.saved ?: return
@@ -229,19 +226,10 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         games.restore(s)
     }
 
-    /** Gives up on the stored game; it goes to the history as unfinished, not as a loss. */
     fun discardSaved() {
-        addUnfinished(_ui.value.saved ?: return)
-        SavedGame.store(getApplication(), null)
-        _ui.update { it.copy(saved = null) }
+        store.discard()
+        publishStore()
     }
-
-    private fun addUnfinished(s: SavedGame) = addRecord(
-        GameRecord(
-            System.currentTimeMillis(), if (s.local) "" else s.opponent, s.local, s.myWhite, "*",
-            EndKind.DISCONNECT.name, s.minutes, s.inc, s.moves,
-        ),
-    )
 
     // ---------- connection events ----------
 
@@ -321,10 +309,10 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
         _ui.update { it.copy(screen = Screen.GAME, connecting = false) }
     }
 
-    fun onSquare(s: Int) = games.onSquare(s)
-    fun choosePromotion(piece: Int) = games.choosePromotion(piece)
-    fun cancelPromotion() = games.cancelPromotion()
-    fun resign() {
+    override fun onSquare(s: Int) = games.onSquare(s)
+    override fun choosePromotion(piece: Int) = games.choosePromotion(piece)
+    override fun cancelPromotion() = games.cancelPromotion()
+    override fun resign() {
         val offline = games.current?.paused == true
         games.resign()
         if (offline) { // stop searching: the game is decided
@@ -332,16 +320,16 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
             games.opponentLeft()
         }
     }
-    fun offerDraw() = games.offerDraw()
-    fun answerDraw(accept: Boolean) = games.answerDraw(accept)
-    fun requestTakeback() = games.requestTakeback()
-    fun answerTakeback(accept: Boolean) = games.answerTakeback(accept)
-    fun claimWin() = games.claimWin()
-    fun rematch() = games.rematch()
+    override fun offerDraw() = games.offerDraw()
+    override fun answerDraw(accept: Boolean) = games.answerDraw(accept)
+    override fun requestTakeback() = games.requestTakeback()
+    override fun answerTakeback(accept: Boolean) = games.answerTakeback(accept)
+    override fun claimWin() = games.claimWin()
+    override fun rematch() = games.rematch()
 
     // ---------- review and history ----------
 
-    fun openReview() {
+    override fun openReview() {
         val g = games.current ?: return
         if (g.moves.isEmpty()) return
         val me = _ui.value.name
@@ -377,13 +365,8 @@ class ChessViewModel(app: Application) : AndroidViewModel(app), Session.Events, 
     private fun saveOnce(g: GameUi) {
         if (savedSerial == games.serial) return
         savedSerial = games.serial
-        GameRecord.of(g, System.currentTimeMillis())?.let(::addRecord)
-    }
-
-    private fun addRecord(record: GameRecord) {
-        val list = (listOf(record) + _ui.value.history).take(History.MAX)
-        _ui.update { it.copy(history = list) }
-        viewModelScope.launch(Dispatchers.IO) { History.save(getApplication(), list) }
+        store.add(g.toRecord(System.currentTimeMillis()) ?: return)
+        publishStore()
     }
 
     override fun onCleared() {

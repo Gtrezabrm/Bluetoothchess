@@ -53,7 +53,7 @@
     <string name="leave">خروج</string>
     <string name="stay">ماندن</string>
 
-    <string name="res_win">شما برنده شدید! 🎉</string>
+    <string name="res_win">شما برنده شدید!</string>
     <string name="res_loss">شما باختید</string>
     <string name="res_draw">مساوی</string>
     <string name="white_wins">سفید برنده شد</string>

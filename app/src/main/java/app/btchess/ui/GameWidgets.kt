@@ -1,8 +1,9 @@
 package app.btchess.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,18 +31,18 @@ import androidx.compose.ui.unit.sp
 import app.btchess.R
 
 @Composable
-internal fun ToggleChip(symbol: String, label: String, on: Boolean, onClick: () -> Unit) {
+internal fun ToggleChip(icon: ChipIcon, label: String, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(if (on) PanelHi else Panel)
             .border(1.5.dp, if (on) Teal else MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onClick() })
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(symbol, fontSize = 16.sp)
+        Icon(icon, on, if (on) Teal else Muted)
         Spacer(Modifier.width(6.dp))
         Text(label, fontSize = 13.sp, color = if (on) Ink else Muted, fontWeight = FontWeight.Medium)
     }

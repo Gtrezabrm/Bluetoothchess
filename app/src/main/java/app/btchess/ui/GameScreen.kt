@@ -38,12 +38,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.btchess.ChessViewModel
 import app.btchess.R
 
 @Composable
 fun GameScreen(
-    vm: ChessViewModel,
+    actions: GameActions,
     g: GameUi,
     myName: String,
     sound: Boolean,
@@ -76,14 +75,14 @@ fun GameScreen(
         ) {
             if (g.local) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    ToggleChip("\u21BB", stringResource(R.string.rotate), g.autoFlip, vm::toggleFlip)
+                    ToggleChip(ChipIcon.ROTATE, stringResource(R.string.rotate), g.autoFlip, actions::toggleFlip)
                 }
             }
             if (!g.local) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    ToggleChip(if (sound) "\uD83D\uDD0A" else "\uD83D\uDD07", stringResource(R.string.sound), sound, vm::toggleSound)
+                    ToggleChip(ChipIcon.SOUND, stringResource(R.string.sound), sound, actions::toggleSound)
                     Spacer(Modifier.width(8.dp))
-                    ToggleChip(if (vibrate) "\uD83D\uDCF3" else "\uD83D\uDCF4", stringResource(R.string.vibration), vibrate, vm::toggleVibrate)
+                    ToggleChip(ChipIcon.VIBRATION, stringResource(R.string.vibration), vibrate, actions::toggleVibrate)
                 }
             }
             androidx.compose.animation.AnimatedVisibility(visible = g.slowLink && !over) {
@@ -107,7 +106,7 @@ fun GameScreen(
             )
             // everything else keeps its size; the board takes what is left, so nothing needs scrolling
             BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BoardView(g, flipped, vm::onSquare, Modifier.size(minOf(maxWidth, maxHeight)))
+                BoardView(g, flipped, actions::onSquare, Modifier.size(minOf(maxWidth, maxHeight)))
             }
             PlayerCard(
                 name = meName, white = !oppWhite, captured = if (oppWhite) lostWhite else lostBlack,
@@ -118,7 +117,7 @@ fun GameScreen(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { MoveStrip(g.sans) }
             if (g.canClaimWin && !over) {
                 Button(
-                    onClick = vm::claimWin, shape = RoundedCornerShape(22.dp),
+                    onClick = actions::claimWin, shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) { Text(stringResource(R.string.claim_win)) }
             }
@@ -130,7 +129,7 @@ fun GameScreen(
                         modifier = Modifier.weight(1f).height(54.dp),
                     ) { ActionLabel(stringResource(R.string.resign)) }
                     FilledTonalButton(
-                        onClick = vm::requestTakeback,
+                        onClick = actions::requestTakeback,
                         enabled = !g.takebackPending && g.moves.isNotEmpty(),
                         shape = RoundedCornerShape(22.dp),
                         contentPadding = PaddingValues(horizontal = 6.dp),
@@ -138,7 +137,7 @@ fun GameScreen(
                     ) { ActionLabel(stringResource(R.string.takeback)) }
                     if (!g.local) {
                         FilledTonalButton(
-                            onClick = vm::offerDraw, enabled = !g.drawPending,
+                            onClick = actions::offerDraw, enabled = !g.drawPending,
                             shape = RoundedCornerShape(22.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier.weight(1f).height(54.dp),
@@ -154,14 +153,14 @@ fun GameScreen(
                     ) { ActionLabel(stringResource(R.string.back_home)) }
                     if (g.moves.size >= 2) {
                         FilledTonalButton(
-                            onClick = vm::openReview, shape = RoundedCornerShape(22.dp),
+                            onClick = actions::openReview, shape = RoundedCornerShape(22.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier.weight(1f).height(54.dp),
                         ) { ActionLabel(stringResource(R.string.review_btn)) }
                     }
                     if (g.over?.kind != EndKind.DISCONNECT && !g.opponentGone) {
                         Button(
-                            onClick = vm::rematch, enabled = !g.rematchMine,
+                            onClick = actions::rematch, enabled = !g.rematchMine,
                             shape = RoundedCornerShape(22.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier.weight(1f).height(54.dp),
@@ -182,7 +181,7 @@ fun GameScreen(
         }
     }
 
-    GameDialogs(vm, g, oppName, confirmResign, onCloseResign = { confirmResign = false }, onAskResign = { confirmResign = true }, showOver, onCloseOver = { showOver = false }, onHome)
+    GameDialogs(actions, g, oppName, confirmResign, onCloseResign = { confirmResign = false }, onAskResign = { confirmResign = true }, showOver, onCloseOver = { showOver = false }, onHome)
 }
 
 /** A button label that may wrap onto a second line instead of being cut off on narrow phones. */

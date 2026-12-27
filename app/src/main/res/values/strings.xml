@@ -53,7 +53,7 @@
     <string name="leave">Leave</string>
     <string name="stay">Stay</string>
 
-    <string name="res_win">You won! 🎉</string>
+    <string name="res_win">You won!</string>
     <string name="res_loss">You lost</string>
     <string name="res_draw">Draw</string>
     <string name="white_wins">White wins</string>
