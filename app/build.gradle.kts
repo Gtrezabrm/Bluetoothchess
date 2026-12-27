@@ -50,6 +50,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests.all { it.testLogging { events("passed", "failed", "skipped") } } // visible in the CI log
+    }
 }
 
 dependencies {
