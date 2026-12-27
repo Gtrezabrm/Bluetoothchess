@@ -25,6 +25,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.elapse(ms: Long) {
+    advanceTimeBy(ms)
+    runCurrent()
+}
+
 /** Two phones running the real game, session and storage code, joined by a pretend radio. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MatchTest {
@@ -55,7 +61,7 @@ class MatchTest {
             fun square(i: Int) = (uci[i + 1] - '1') * 8 + (uci[i] - 'a')
             match.games.onSquare(square(0))
             match.games.onSquare(square(2))
-            t.wait(100)
+            t.elapse(100)
         }
 
         fun moves() = game.sans.joinToString(" ")
@@ -64,13 +70,8 @@ class MatchTest {
         fun kill() {
             scope.cancel()
             air.vanish(radio)
-            t.wait(100)
+            t.elapse(100)
         }
-    }
-
-    private fun TestScope.wait(ms: Long) {
-        advanceTimeBy(ms)
-        runCurrent()
     }
 
     private fun twoPhones(body: TestScope.(Air) -> Unit) = runTest(UnconfinedTestDispatcher()) {
@@ -79,9 +80,9 @@ class MatchTest {
 
     private fun TestScope.join(guest: Phone, hostName: String) {
         guest.match.goJoin()
-        wait(1_000)
+        elapse(1_000)
         guest.match.connectTo(guest.ui.value.devices.first { it.name == hostName })
-        wait(1_000)
+        elapse(1_000)
     }
 
     /** Ann hosts and has white, Bob joins. */
@@ -112,7 +113,7 @@ class MatchTest {
         bob.play("e7e5")
         ann.play("g2g4")
         bob.play("d8h4")
-        wait(1_000)
+        elapse(1_000)
         assertEquals(ann.moves(), bob.moves())
         assertEquals(EndKind.CHECKMATE, ann.game.over?.kind)
         assertEquals(listOf(-1), ann.history.map { it.mine() })
@@ -126,7 +127,7 @@ class MatchTest {
         val (ann, bob) = table(air)
         ann.play("e2e4")
         ann.match.forfeit()
-        wait(2_000)
+        elapse(2_000)
         assertEquals(Screen.HOME, ann.ui.value.screen)
         assertEquals(EndKind.RESIGN, bob.game.over?.kind)
         assertEquals(listOf(-1), ann.history.map { it.mine() })
@@ -143,14 +144,14 @@ class MatchTest {
         bob.play("e7e5")
         air.blocked = true
         air.cut()
-        wait(100)
+        elapse(100)
         assertTrue(ann.game.paused)
         assertTrue(bob.game.paused)
         val left = ann.game.whiteMs
-        wait(60_000)
+        elapse(60_000)
         assertNull("waiting costs no time and is no loss", ann.game.over)
         air.blocked = false
-        wait(30_000)
+        elapse(30_000)
         assertTrue(!ann.game.paused)
         assertTrue(!bob.game.paused)
         assertEquals("e4 e5", bob.moves())
@@ -172,10 +173,10 @@ class MatchTest {
         val bob2 = Phone(this, air, "Bob", bob.disk)
         assertNotNull(ann2.ui.value.saved)
         ann2.match.resumeSaved()
-        wait(10_000)
+        elapse(10_000)
         assertTrue(ann2.game.paused)
         bob2.match.resumeSaved()
-        wait(10_000)
+        elapse(10_000)
         assertTrue(!ann2.game.paused)
         assertTrue(!bob2.game.paused)
         assertEquals(id, bob2.game.id)
@@ -192,12 +193,12 @@ class MatchTest {
         bob.kill()
         val eve = Phone(this, air, "Eve")
         join(eve, "Ann")
-        wait(20_000)
+        elapse(20_000)
         assertTrue(ann.game.paused)
         assertNull(eve.match.game.value)
         val bob2 = Phone(this, air, "Bob", bob.disk)
         bob2.match.resumeSaved()
-        wait(30_000)
+        elapse(30_000)
         assertTrue(!ann.game.paused)
         assertEquals("e4", bob2.moves())
     }
@@ -221,9 +222,9 @@ class MatchTest {
         ann.play("e2e4")
         air.blocked = true
         air.cut()
-        wait(100)
+        elapse(100)
         bob.match.resign()
-        wait(1_000)
+        elapse(1_000)
         assertEquals(EndKind.RESIGN, bob.game.over?.kind)
         assertTrue(!bob.game.paused)
         assertEquals(listOf(-1), bob.history.map { it.mine() })
@@ -235,7 +236,7 @@ class MatchTest {
     fun theFlagFallsOnBothPhones() = twoPhones { air ->
         val (ann, bob) = table(air, minutes = 1)
         ann.play("e2e4")
-        wait(61_000)
+        elapse(61_000)
         assertEquals(EndKind.TIMEOUT, ann.game.over?.kind)
         assertEquals(true, ann.game.over?.whiteWins)
         assertEquals(EndKind.TIMEOUT, bob.game.over?.kind)
@@ -250,7 +251,7 @@ class MatchTest {
         val (ann, bob) = table(air, minutes = 1)
         ann.play("e2e4")
         bob.radio.muted = true
-        wait(66_000)
+        elapse(66_000)
         assertTrue(ann.game.canClaimWin)
         assertTrue(!ann.game.paused)
         assertTrue(ann.game.slowLink)
@@ -263,23 +264,23 @@ class MatchTest {
         val (ann, bob) = table(air)
         ann.play("e2e4")
         ann.match.games.requestTakeback()
-        wait(100)
+        elapse(100)
         bob.match.games.answerTakeback(true)
-        wait(100)
+        elapse(100)
         assertEquals("", ann.moves())
         assertEquals("", bob.moves())
         assertNull(ann.saved)
         ann.play("d2d4")
         ann.match.games.offerDraw()
-        wait(100)
+        elapse(100)
         bob.match.games.answerDraw(true)
-        wait(100)
+        elapse(100)
         assertEquals(EndKind.AGREED, ann.game.over?.kind)
         assertEquals(EndKind.AGREED, bob.game.over?.kind)
         val first = ann.game.id
         bob.match.games.rematch()
         ann.match.games.rematch()
-        wait(100)
+        elapse(100)
         assertNotEquals(first, ann.game.id)
         assertEquals(ann.game.id, bob.game.id)
         assertTrue(bob.game.myWhite)
@@ -293,7 +294,7 @@ class MatchTest {
         val ann = Phone(this, air, "Ann")
         ann.match.startHosting()
         ann.radio.switchOff()
-        wait(1_000)
+        elapse(1_000)
         assertEquals(Screen.HOME, ann.ui.value.screen)
         assertEquals(R.string.bt_off, ann.ui.value.notice)
     }
@@ -303,11 +304,11 @@ class MatchTest {
         val (ann, bob) = table(air)
         ann.play("e2e4")
         bob.radio.switchOff()
-        wait(5_000)
+        elapse(5_000)
         assertTrue(ann.game.paused)
         assertTrue(bob.game.paused)
         bob.radio.switchOn()
-        wait(40_000)
+        elapse(40_000)
         assertTrue(!ann.game.paused)
         assertTrue(!bob.game.paused)
         bob.play("e7e5")
@@ -320,10 +321,10 @@ class MatchTest {
         val bob = Phone(this, air, "Bob")
         ann.match.startHosting()
         bob.match.goJoin()
-        wait(1_000)
+        elapse(1_000)
         bob.match.connectTo(bob.ui.value.devices.first())
         bob.match.goHome()
-        wait(5_000)
+        elapse(5_000)
         assertNull(bob.match.game.value)
         assertEquals(0, air.openLinks())
         assertEquals(Screen.HOST_WAIT, ann.ui.value.screen)
