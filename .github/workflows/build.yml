@@ -66,6 +66,17 @@ jobs:
             echo "::error::This is not the release key"; exit 1
           fi
 
+      - name: Version and permissions of the release APK
+        run: |
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$aapt" dump badging "$apk" | head -1
+          "$aapt" dump permissions "$apk" | tee permissions.txt
+          # PRIVACY.md promises that the app cannot use the internet
+          if grep -q android.permission.INTERNET permissions.txt; then
+            echo "::error::The APK asks for internet access"; exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: BluetoothChess-apks
