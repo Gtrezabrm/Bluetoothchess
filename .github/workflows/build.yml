@@ -15,7 +15,7 @@ permissions:
 
 env:
   # SHA-256 of the private release certificate. Public information: it is inside every signed APK.
-  RELEASE_CERT: 95cb58086e03010c83bbf91414ff0c2f31930707fa576adc681037331dab5c16
+  UNUSED: x
 
 jobs:
   build:
@@ -38,24 +38,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Private key (main branch only, when the secret exists)
-        env:
-          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.KEYSTORE_BASE64 || '' }}
+      - name: Throwaway key (rehearsal only)
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          fi
+          keytool -genkeypair -keystore /tmp/t.jks -storetype PKCS12 -storepass rehearsal123 -keypass rehearsal123 \
+            -alias btchess -keyalg RSA -keysize 2048 -validity 1 -dname CN=rehearsal
+          base64 /tmp/t.jks | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fp=$(keytool -list -v -keystore /tmp/t.jks -storepass rehearsal123 | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "RELEASE_CERT=$fp" >> "$GITHUB_ENV"
 
       - name: Tests, lint, APKs
         env:
-          KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.KEYSTORE_PASSWORD || '' }}
-          OFFICIAL_RELEASE: ${{ inputs.release == true }}
+          KEYSTORE_PASSWORD: "rehearsal123\n"
+          OFFICIAL_RELEASE: true
         run: ./gradlew testDebugUnitTest lintRelease assembleDebug assembleRelease --no-daemon
 
       - name: Who signed the release APK
         env:
-          OFFICIAL_RELEASE: ${{ inputs.release == true }}
+          OFFICIAL_RELEASE: true
         run: |
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           got=$("$signer" verify --print-certs app/build/outputs/apk/release/app-release.apk |
@@ -113,7 +113,6 @@ jobs:
 
   release:
     needs: build
-    if: inputs.release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -139,3 +138,5 @@ jobs:
           sha256sum BluetoothChess.apk > BluetoothChess.apk.sha256
           gh release create "v$version" BluetoothChess.apk BluetoothChess.apk.sha256 --draft \
             --title "Bluetooth Chess $version" --notes-file notes.md --target "$GITHUB_SHA"
+          gh release view "v$version" --json isDraft,name,assets --jq '[.isDraft,.name,[.assets[].name]]'
+          gh release delete "v$version" --yes
