@@ -35,6 +35,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
 
+      - name: Lint (temporary)
+        run: ./gradlew lintRelease --no-daemon; cat app/build/reports/lint-results-release.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: BluetoothChess-apks

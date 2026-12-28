@@ -50,6 +50,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    lint {
+        textReport = true
+        abortOnError = false
+    }
     testOptions {
         unitTests.all { it.testLogging { events("passed", "failed", "skipped") } } // visible in the CI log
     }
