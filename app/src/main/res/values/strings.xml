@@ -147,4 +147,9 @@
     <string name="custom_time_set">Custom: %1$d+%2$d</string>
     <string name="custom_minutes">Minutes</string>
     <string name="custom_increment">Seconds added per move</string>
+    <string name="about">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_privacy">Works without the internet. No account, no ads, no data collected: the app sends nothing anywhere except to your opponent\'s phone.</string>
+    <string name="about_licenses">Open source (MIT). Vazirmatn font (SIL Open Font License 1.1). AndroidX and Kotlin (Apache License 2.0).</string>
+    <string name="about_source">Source code</string>
 </resources>

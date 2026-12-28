@@ -227,8 +227,8 @@ fun JoinScreen(
         }
     }
     if (showDiag) {
-        val text = diag.joinToString("\n")
         val ctx = LocalContext.current
+        val text = (listOf(reportHeader(ctx)) + diag).joinToString("\n")
         AlertDialog(
             onDismissRequest = { showDiag = false },
             title = { Text(stringResource(R.string.report)) },

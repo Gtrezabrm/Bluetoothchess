@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A king silhouette for Android 13+ themed icons; the system chooses its colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M51,27h6v6h6v6h-6v7h-6v-7h-6v-6h6z M54,46C63,46 74,49 74,58C74,64 69,68 67,72H41C39,68 34,64 34,58C34,49 45,46 54,46z M40,74h28v4h-28z M39,79h30v4h-30z" />
+</vector>

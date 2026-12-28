@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -58,7 +59,7 @@ class BleHost(context: Context) {
             val c = tx ?: return false
             return try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    s.notifyCharacteristicChanged(d, c, true, chunk) == 0
+                    s.notifyCharacteristicChanged(d, c, true, chunk) == BluetoothStatusCodes.SUCCESS
                 } else {
                     c.value = chunk
                     s.notifyCharacteristicChanged(d, c, true)

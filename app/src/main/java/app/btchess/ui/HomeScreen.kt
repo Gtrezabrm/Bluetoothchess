@@ -150,6 +150,8 @@ fun HomeScreen(
     onDiscard: () -> Unit,
 ) {
     var customTime by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }
+    if (about) AboutDialog(onDismiss = { about = false })
     if (customTime) {
         TimeDialog(minutes, inc, onDismiss = { customTime = false }) { m, i ->
             customTime = false
@@ -172,7 +174,12 @@ fun HomeScreen(
             ) {
             FitHeight(available = screen - 24.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguageSwitch() }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                TextButton(onClick = { about = true }, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Text(stringResource(R.string.about), color = Muted)
+                }
+                LanguageSwitch()
+            }
             Spacer(Modifier.height(4.dp))
             Box(Modifier.enter(0)) { Logo(76) }
             Spacer(Modifier.height(10.dp))

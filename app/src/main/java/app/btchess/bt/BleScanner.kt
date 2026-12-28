@@ -57,7 +57,7 @@ class BleScanner(context: Context) {
                 val p = Peer(name, r.device.address, r.device, r.rssi)
                 val isNew = synchronized(seen) {
                     val new = seen[p.address] == null
-                    if (new) log("found $name ${p.address} ${r.rssi} dBm")
+                    if (new) log("found $name ${p.address.takeLast(5)} ${r.rssi} dBm")
                     seen[p.address] = Seen(p, SystemClock.elapsedRealtime())
                     new
                 }

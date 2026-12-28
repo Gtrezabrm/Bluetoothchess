@@ -146,4 +146,9 @@
     <string name="custom_time_set">دلخواه: %1$d+%2$d</string>
     <string name="custom_minutes">دقیقه</string>
     <string name="custom_increment">ثانیهٔ افزوده بعد از هر حرکت</string>
+    <string name="about">درباره</string>
+    <string name="about_version">نسخهٔ %1$s</string>
+    <string name="about_privacy">بدون اینترنت کار می‌کند. بدون حساب کاربری، بدون تبلیغ و بدون جمع‌آوری داده: برنامه چیزی به هیچ‌جا نمی‌فرستد، جز به گوشی حریفتان.</string>
+    <string name="about_licenses">متن‌باز (MIT). فونت وزیرمتن (SIL Open Font License 1.1). AndroidX و Kotlin (Apache License 2.0).</string>
+    <string name="about_source">کد منبع</string>
 </resources>

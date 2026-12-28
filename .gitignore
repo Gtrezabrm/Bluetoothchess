@@ -4,3 +4,9 @@ build/
 local.properties
 .idea/
 *.apk
+
+# private signing keys never belong in the repository
+*.jks
+*.keystore
+KEYSTORE_*
+!app/btchess.jks

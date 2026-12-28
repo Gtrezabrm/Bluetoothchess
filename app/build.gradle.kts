@@ -12,20 +12,28 @@ android {
         applicationId = "app.btchess"
         minSdk = 26
         targetSdk = 35
-        // CI bumps this on every run so each new APK installs over the previous one.
+        // The build number only grows (one CI counter for test and official builds), so a newer APK
+        // always installs over an older one. The name comes from appVersion in gradle.properties.
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        val appVersion = providers.gradleProperty("appVersion").get()
         versionCode = run
-        versionName = "1.0.$run"
+        versionName = if (System.getenv("OFFICIAL_RELEASE") == "true") appVersion else "$appVersion-test.$run"
         resourceConfigurations += listOf("en", "fa")
     }
 
-    // One fixed key for debug AND release builds, so every build updates the installed app.
-    // The private key comes from the environment (CI secrets); without it (forks, local builds)
-    // the old, public development key in the repository is used.
+    // "dev" is the old public key in the repository: debug builds, forks and local builds.
+    // "release" is the private key, handed in by CI from the repository secrets (see RELEASING.md).
     signingConfigs {
-        create("shared") {
+        create("dev") {
+            storeFile = file("btchess.jks")
+            storePassword = "btchess123"
+            keyAlias = "btchess"
+            keyPassword = "btchess123"
+        }
+        create("release") {
             val privateStore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
-            val password = if (privateStore != null) System.getenv("KEYSTORE_PASSWORD") else "btchess123"
+            // a pasted secret easily picks up a trailing line break
+            val password = if (privateStore != null) System.getenv("KEYSTORE_PASSWORD")?.trim() else "btchess123"
             storeFile = privateStore?.let { file(it) } ?: file("btchess.jks")
             storePassword = password
             keyAlias = "btchess"
@@ -35,10 +43,11 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("shared")
+            // never the private key: a debuggable build signed with it could replace the real app
+            signingConfig = signingConfigs.getByName("dev")
         }
         release {
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,7 @@ class BleClient(context: Context) {
             val c = rx ?: return false
             return try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeCharacteristic(c, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
+                    g.writeCharacteristic(c, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
                 } else {
                     c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                     c.value = chunk
@@ -100,7 +101,7 @@ class BleClient(context: Context) {
                     link.rx = rxc
                     g.setCharacteristicNotification(txc, true)
                     val ok = if (Build.VERSION.SDK_INT >= 33) {
-                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == 0
+                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == BluetoothStatusCodes.SUCCESS
                     } else {
                         cccd.value = BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
                         g.writeDescriptor(cccd)

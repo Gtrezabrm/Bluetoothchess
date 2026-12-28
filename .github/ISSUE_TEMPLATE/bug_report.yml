@@ -1,0 +1,28 @@
+name: Bug report · گزارش خطا
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · چه اتفاقی افتاد؟
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: input
+    id: phones
+    attributes:
+      label: Both phones and Android versions · مدل هر دو گوشی و نسخهٔ اندروید
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version · نسخهٔ برنامه
+      description: Home screen, "About".
+  - type: textarea
+    id: report
+    attributes:
+      label: Scan report · گزارش جستجو
+      description: For connection problems. Join game screen, "Scan report". It contains names of nearby devices; remove what you do not want to publish.
+      render: text
